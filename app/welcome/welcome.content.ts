@@ -103,13 +103,14 @@ const en: WelcomeContent = {
   offscreen: {
     heading: 'Without opening the app',
     sub: 'The things you check before every flight, on the outside of your phone.',
-    shots: { home: 'Home screen', lock: 'Lock screen' },
+    shots: { home: 'Home screen', lock: 'Lock screen — countdown card with METAR' },
     widget: {
       t: 'Widgets',
       items: [
         'Home screen — your next flight: route, times, aircraft, and how many legs are left today',
         'The medium size adds the departure METAR',
         'Lock screen — next flight with departure and arrival METAR, one line each',
+        'Departure countdown on the Lock Screen and Dynamic Island — report, departure, then landing, with both airports’ METAR right on the card',
       ],
     },
     alerts: {
@@ -240,13 +241,14 @@ const ko: WelcomeContent = {
   offscreen: {
     heading: '폰을 열지 않아도',
     sub: '비행 전에 늘 확인하는 것들을, 잠금 해제 전에.',
-    shots: { home: '홈 화면', lock: '잠금화면' },
+    shots: { home: '홈 화면', lock: '잠금화면 — METAR가 실린 카운트다운 카드' },
     widget: {
       t: '위젯',
       items: [
         '홈 화면 — 다음 비행의 노선·시각·기체, 오늘 남은 구간 수까지',
         '중간 크기에는 출발 공항 METAR가 함께 나옵니다',
         '잠금화면 — 다음 비행과 출발·도착 METAR를 한 줄씩',
+        '잠금화면·다이나믹 아일랜드 출발 카운트다운 — 리포트→출발→착륙, 카드 안에 출발·도착 METAR까지',
       ],
     },
     alerts: {
@@ -370,13 +372,14 @@ const th: WelcomeContent = {
   offscreen: {
     heading: 'โดยไม่ต้องเปิดแอป',
     sub: 'สิ่งที่คุณเช็กก่อนบินทุกครั้ง อยู่บนหน้าจอตั้งแต่ยังไม่ปลดล็อก',
-    shots: { home: 'หน้าจอโฮม', lock: 'หน้าจอล็อก' },
+    shots: { home: 'หน้าจอโฮม', lock: 'หน้าจอล็อก — การ์ดนับถอยหลังพร้อม METAR' },
     widget: {
       t: 'วิดเจ็ต',
       items: [
         'หน้าจอโฮม — เที่ยวบินถัดไป ทั้งเส้นทาง เวลา เครื่องบิน และเหลืออีกกี่เลกในวันนี้',
         'ขนาดกลางจะมี METAR ของสนามบินต้นทางเพิ่มมาด้วย',
         'หน้าจอล็อก — เที่ยวบินถัดไปพร้อม METAR ต้นทางและปลายทาง อย่างละบรรทัด',
+        'นับถอยหลังออกเดินทางบนหน้าจอล็อกและ Dynamic Island — รายงานตัว ออกเดินทาง แล้วลงจอด พร้อม METAR ทั้งสองสนามบินบนการ์ด',
       ],
     },
     alerts: {

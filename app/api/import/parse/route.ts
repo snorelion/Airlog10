@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { POST as parseLogbook } from '../../company-log/parse/route'
 import { POST as parseRoster } from '../../roster/parse/route'
+import { consumeFreeParse, deviceIdFrom, FREE_LEFT_HEADER } from '@/lib/app-auth'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -40,7 +41,9 @@ export async function POST(req: NextRequest) {
   const [logRes, rosterRes] = await Promise.all([call(parseLogbook), call(parseRoster)])
   // 3.0 앱(거래 서명 헤더)은 인증 결과를 그대로 돌려준다 — 401(서명 무효)·402(구독 만료)·429(하루 한도)의
   // 문구가 그대로 앱에 보여야 한다. 두 핸들러가 같은 lib/app-auth.ts를 쓰므로 어느 쪽이든 같다.
-  if (req.headers.get('x-airlog10-transaction') && [401, 402, 429].includes(logRes.status)) {
+  // 기기 표(무료 3회, 3.0.2)도 같은 규칙 — 402 "used up" 문구가 그대로 앱에 보여야 한다
+  const device = deviceIdFrom(req)
+  if ((req.headers.get('x-airlog10-transaction') || device) && [401, 402, 429].includes(logRes.status)) {
     return NextResponse.json(await logRes.json().catch(() => ({ error: 'Please sign in.' })), { status: logRes.status })
   }
   if (logRes.status === 401 && rosterRes.status === 401) {
@@ -48,9 +51,18 @@ export async function POST(req: NextRequest) {
   }
   const logbook = logRes.ok ? await logRes.json() : null
   const roster = rosterRes.ok ? await rosterRes.json() : null
-  if (logbook && roster) return NextResponse.json({ kind: 'both', logbook, roster })
-  if (logbook) return NextResponse.json({ kind: 'logbook', logbook })
-  if (roster) return NextResponse.json({ kind: 'roster', roster })
+  // 무료 3회는 **성공한 파싱만** 센다 — 구독 서명 없이 기기 표로 온 요청이 결과를 받을 때 1회 소비,
+  // 남은 횟수를 헤더로 알려 앱이 "Free imports left: N"을 그린다
+  const ok = async (body: unknown) => {
+    const res = NextResponse.json(body)
+    if (device && !req.headers.get('x-airlog10-transaction')) {
+      res.headers.set(FREE_LEFT_HEADER, String(await consumeFreeParse(device)))
+    }
+    return res
+  }
+  if (logbook && roster) return ok({ kind: 'both', logbook, roster })
+  if (logbook) return ok({ kind: 'logbook', logbook })
+  if (roster) return ok({ kind: 'roster', roster })
 
   // 둘 다 실패 — 지문이 맞았던 파서의 구체적 메시지("No flights found in this X roster",
   // "File too large" 등)가 있으면 그걸 살린다. 로스터 쪽이 더 구체적인 경우가 많아 먼저.

@@ -9,6 +9,11 @@
 // 남용 방지: 구독(originalTransactionId)별 하루 DAILY_LIMIT회 — parse_quota 테이블 + bump_parse_quota RPC
 // (migrations/009_parse_quota.sql). RPC가 아직 없으면(SQL 미실행) 막지 않고 경고만 남긴다 — 가용성 우선.
 //
+// ③ **기기 표(무료 3회)** — 3.0.2(2026-09-06 라이언님): 구독이 없어도 로스터·로그북 파싱을 기기당 FREE_LIMIT회 허용.
+//    헤더 X-AirLog10-Device: <앱이 키체인에 만든 UUID>. 여기서는 남은 횟수만 보고(peek) 0이면 402.
+//    실제 소비는 통합 라우트(api/import/parse)가 **파싱이 성공했을 때** consume_free_parse로 한다 — 실패한 시도는 안 센다.
+//    (migrations/010_free_parse_quota.sql). RPC가 없으면 막지 않는다 — 가용성 우선. 표는 위조 가능하지만 파서 비용이 미미해 감수.
+//
 // 공항 조회(lookupIcao)는 ②에선 사용자 클라이언트가 없으니 service role 클라이언트를 준다
 // (airports는 공개 데이터 — RLS는 "로그인한 사람"만 허용이라 admin 키가 필요).
 
@@ -19,6 +24,9 @@ import { createApiSupabase } from './supabase-server'
 import { createAdminClient } from './supabase-admin'
 
 export const RECEIPT_HEADER = 'x-airlog10-transaction'
+export const DEVICE_HEADER = 'x-airlog10-device'
+export const FREE_LEFT_HEADER = 'X-AirLog10-Free-Left'
+export const FREE_LIMIT = 3
 const BUNDLE_ID = 'com.airlog10.app'
 const APP_APPLE_ID = 6797071320
 const PRODUCT_IDS = new Set(['com.airlog10.app.monthly', 'com.airlog10.app.yearly'])
@@ -31,6 +39,7 @@ const APPLE_ROOT_CA_G3_B64 = 'MIICQzCCAcmgAwIBAgIILcX8iNLFS5UwCgYIKoZIzj0EAwMwZz
 export type ParseAuth =
   | { kind: 'user'; supabase: SupabaseClient; userId: string }
   | { kind: 'receipt'; supabase: SupabaseClient; subscriptionId: string }
+  | { kind: 'device'; supabase: SupabaseClient; deviceId: string; freeLeft: number }
 export type ParseAuthError = { error: string; status: number }
 
 let verifiers: { prod: SignedDataVerifier; sandbox: SignedDataVerifier } | null = null
@@ -51,10 +60,12 @@ export async function authenticateParse(req: NextRequest): Promise<ParseAuth | P
   // ① Bearer / 쿠키 세션 (기존)
   const authz = req.headers.get('authorization') ?? ''
   const jws = req.headers.get(RECEIPT_HEADER)
+  const device = deviceIdFrom(req)
   if (/^bearer /i.test(authz) || !jws) {
     const { supabase, getUser } = createApiSupabase(req)
     const user = await getUser()
     if (user) return { kind: 'user', supabase: supabase as unknown as SupabaseClient, userId: user.id }
+    if (!jws && device) return authenticateDevice(device)
     if (!jws) return { error: 'Please sign in.', status: 401 }
   }
 
@@ -92,4 +103,40 @@ export async function authenticateParse(req: NextRequest): Promise<ParseAuth | P
     console.warn('[app-auth] quota check failed — allowing:', String(err))
   }
   return { kind: 'receipt', supabase: admin as unknown as SupabaseClient, subscriptionId }
+}
+
+/// 기기 표 헤더 — 앱이 만든 UUID 꼴만 받는다 (아무 문자열이나 키로 쓰이지 않게)
+export function deviceIdFrom(req: NextRequest): string | null {
+  const v = req.headers.get(DEVICE_HEADER)?.trim().toLowerCase() ?? ''
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v) ? v : null
+}
+
+export const FREE_USED_UP = `Your ${FREE_LIMIT} free imports are used up. Subscribe to keep importing.`
+
+/// ③ 무료 3회 — 남은 횟수만 본다. 소비는 consumeFreeParse(성공 시).
+async function authenticateDevice(deviceId: string): Promise<ParseAuth | ParseAuthError> {
+  const admin = createAdminClient()
+  let freeLeft = FREE_LIMIT
+  try {
+    const { data, error } = await admin.rpc('peek_free_parse', { p_device: deviceId, p_limit: FREE_LIMIT })
+    if (error) console.warn('[app-auth] free quota rpc missing/failed — allowing:', error.message)
+    else if (typeof data === 'number') freeLeft = data
+  } catch (err) {
+    console.warn('[app-auth] free quota check failed — allowing:', String(err))
+  }
+  if (freeLeft <= 0) return { error: FREE_USED_UP, status: 402 }
+  return { kind: 'device', supabase: admin as unknown as SupabaseClient, deviceId, freeLeft }
+}
+
+/// 파싱이 성공한 뒤 1회 소비. 남은 횟수(소비 후)를 돌려준다 — RPC가 없으면 FREE_LIMIT-1(표시용).
+export async function consumeFreeParse(deviceId: string): Promise<number> {
+  try {
+    const admin = createAdminClient()
+    const { data, error } = await admin.rpc('consume_free_parse', { p_device: deviceId, p_limit: FREE_LIMIT })
+    if (!error && typeof data === 'number') return Math.max(data, 0)
+    if (error) console.warn('[app-auth] consume rpc missing/failed:', error.message)
+  } catch (err) {
+    console.warn('[app-auth] consume failed:', String(err))
+  }
+  return FREE_LIMIT - 1
 }

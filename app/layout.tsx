@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { cookies, headers } from 'next/headers'
 import './globals.css'
-import SWRegister from '@/components/SWRegister'
 import LangProvider from '@/components/LangProvider'
-import OfflineWarmup from '@/components/OfflineWarmup'
+import SWCleanup from '@/components/SWCleanup'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 
@@ -11,7 +10,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 // 쓰는 사람 대부분이 한국어를 못 읽는 외국 파일럿이다.
 export const metadata: Metadata = {
   title: 'AirLog10',
-  description: 'Pilot logbook — your flights, hours, and stats anywhere.',
+  description: 'Pilot logbook for iPhone and iPad — no account needed.',
   manifest: '/manifest.json',
   icons: {
     icon: '/icons/icon-192.png',
@@ -47,9 +46,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen antialiased">
         <LangProvider initial={lang}>{children}</LangProvider>
-        <SWRegister />
-        {/* 온라인일 때 주요 화면을 미리 받아둔다 — 비행 전에 안 열어본 화면도 열리게 */}
-        <OfflineWarmup />
+        {/* 3.0(2026-09-06) 웹 축소: 예전 PWA 서비스워커·캐시를 걷어낸다 — 홈화면에 깔아 둔 옛 웹앱이 낡은 로그북 화면을 내주지 않게 */}
+        <SWCleanup />
       </body>
     </html>
   )

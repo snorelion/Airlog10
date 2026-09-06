@@ -356,7 +356,6 @@ export default function WelcomeClient({ initial }: { initial: WelcomeLang }) {
             <Link href="/privacy" className="hover:text-app-text">{t.footer.privacy}</Link>
             <Link href="/terms" className="hover:text-app-text">{t.footer.terms}</Link>
             <a href={`mailto:${CONTACT}`} className="hover:text-app-text">{t.footer.contact}</a>
-            <Link href="/login" className="hover:text-app-text">{t.footer.signin}</Link>
           </nav>
           <span className="text-[13px] text-app-hint">{t.footer.rights}</span>
         </div>

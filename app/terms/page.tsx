@@ -7,7 +7,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-07-26'
+const UPDATED = '2026-09-06'
 
 export default function TermsPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -17,7 +17,7 @@ export default function TermsPage() {
 function Shell({ back, title, children }: { back: string; title: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 text-app-text">
-      <Link href="/login" className="text-sm text-app-accent">{back}</Link>
+      <Link href="/welcome" className="text-sm text-app-accent">{back}</Link>
       <h1 className="mt-4 text-2xl font-bold">{title}</h1>
       <p className="mt-1 text-sm text-app-hint">Last updated: {UPDATED}</p>
       <div className="mt-6 space-y-6 text-sm leading-relaxed text-app-sub">{children}</div>
@@ -39,10 +39,11 @@ function TermsEn() {
         </p>
       </section>
       <section>
-        <H>2. Your account</H>
+        <H>2. No account · your data</H>
         <p className="mt-1">
-          Please provide accurate details when you sign up. Keeping access to your account — your email
-          inbox, and any Google or Apple account you sign in with — is your responsibility.
+          AirLog10 has no account. Your logbook lives on your device and, if you turn it on, in your own iCloud.
+          Keeping iCloud on or making backups is your responsibility; we cannot recover data from a lost or
+          erased device. Subscriptions are purchased and managed through Apple.
         </p>
       </section>
       <section>
@@ -90,10 +91,11 @@ function TermsKo() {
         <p className="mt-1">AirLog10은 조종사가 비행 기록을 저장·관리하는 개인용 로그북 도구입니다.</p>
       </section>
       <section>
-        <H>2. 계정</H>
+        <H>2. 계정 없음 · 데이터</H>
         <p className="mt-1">
-          가입 시 정확한 정보를 제공해 주세요. 계정 접근 수단(메일함, 구글·애플 계정)을 안전하게
-          관리할 책임은 사용자에게 있습니다.
+          AirLog10에는 계정이 없습니다. 로그북은 기기에, 켜 두었다면 본인의 iCloud에 저장됩니다. iCloud를 켜 두거나
+          백업을 만드는 것은 사용자의 몫이며, 분실·초기화된 기기의 데이터는 복구해 드릴 수 없습니다. 구독은 Apple을
+          통해 구매·관리합니다.
         </p>
       </section>
       <section>

@@ -55,8 +55,17 @@ function getVerifiers() {
   return verifiers
 }
 
+/// 통합 라우트가 한 번 인증한 결과를 하위 핸들러 호출에 물려준다 (3.0.6, 2026-09-11).
+/// 예전엔 통합 라우트가 로그북·로스터 핸들러를 둘 다 부르고 각자 인증해 bump_parse_quota가 **2번** 돌았다 —
+/// 하루 한도 40이 실제론 20. WeakMap 키는 프로세스 안에서 만든 NextRequest 객체뿐이라 바깥 HTTP 요청은
+/// 절대 여기 실릴 수 없다(헤더 우회와 달리 안전).
+const preauthenticated = new WeakMap<NextRequest, ParseAuth>()
+export function preauthenticate(req: NextRequest, auth: ParseAuth) { preauthenticated.set(req, auth) }
+
 /// 두 열쇠 중 하나로 인증. 실패하면 { error, status }.
 export async function authenticateParse(req: NextRequest): Promise<ParseAuth | ParseAuthError> {
+  const pre = preauthenticated.get(req)
+  if (pre) return pre
   // ① Bearer / 쿠키 세션 (기존)
   const authz = req.headers.get('authorization') ?? ''
   const jws = req.headers.get(RECEIPT_HEADER)

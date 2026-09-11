@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { POST as parseLogbook } from '../../company-log/parse/route'
 import { POST as parseRoster } from '../../roster/parse/route'
-import { consumeFreeParse, deviceIdFrom, FREE_LEFT_HEADER } from '@/lib/app-auth'
+import { authenticateParse, consumeFreeParse, deviceIdFrom, preauthenticate, FREE_LEFT_HEADER } from '@/lib/app-auth'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
   }
   const buf = await file.arrayBuffer()
 
+  // 인증은 **여기서 한 번** — 하루 한도(bump)가 파일 1개당 1회만 오르게. 두 핸들러엔 결과를 물려준다.
+  const auth = await authenticateParse(req)
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+
   // 핸들러마다 같은 파일로 새 요청을 만들어 준다 — 원 요청의 body는 한 번만 읽을 수 있고,
   // content-type의 multipart boundary도 새 FormData의 것으로 다시 생겨야 하기 때문.
   // URL·헤더를 그대로 넘겨 인증(Bearer/쿠키)이 두 핸들러에 함께 통과한다.
@@ -35,7 +39,9 @@ export async function POST(req: NextRequest) {
     const headers = new Headers(req.headers)
     headers.delete('content-type')
     headers.delete('content-length')
-    return handler(new NextRequest(req.nextUrl, { method: 'POST', headers, body: fd }))
+    const sub = new NextRequest(req.nextUrl, { method: 'POST', headers, body: fd })
+    preauthenticate(sub, auth)
+    return handler(sub)
   }
 
   const [logRes, rosterRes] = await Promise.all([call(parseLogbook), call(parseRoster)])

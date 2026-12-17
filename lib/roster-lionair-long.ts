@@ -187,15 +187,15 @@ export async function parseLionLongRoster(pdf: PdfLike): Promise<LionLongResult 
       const duties = colText['Duties'] ?? ''
       const details = colText['Details'] ?? ''
       // 휴무·스탠바이 코드는 격자 파서(route.ts)와 같은 분류 — 8월 실파일에서 RERP(회복 휴식)·
-      // PHDO(대체 휴무)·RFD(리저브)가 나왔다 (2026-08-25 더블체크). 비행은 아니지만 통계에 센다.
-      if (/\b(OFF|RERP|RFD|PHDO|DO|AL|VAC)\b/.test(duties)) {
+      // PHDO(대체 휴무)·RFD(리저브)가 나왔다 (2026-08-25 더블체크). RFD는 대기로 센다(2026-12-17). 비행은 아니지만 통계에 센다.
+      if (/\b(OFF|RERP|PHDO|DO|AL|VAC|B\/L)\b/.test(duties)) {
         offDays++
-        days.push({ date: row.date, kind: 'off', label: duties.match(/\b(OFF|RERP|RFD|PHDO|DO|AL|VAC)\b/)?.[1] ?? null })
+        days.push({ date: row.date, kind: 'off', label: duties.match(/\b(OFF|RERP|PHDO|DO|AL|VAC|B\/L)\b/)?.[1] ?? null })
         continue
       }
-      if (/\b(X?SB\d?|SMS)\b/.test(duties)) {
+      if (/\b(X?SB\d?|SMS|RFD)\b/.test(duties)) {
         standbyDays++
-        days.push({ date: row.date, kind: 'standby', label: duties.match(/\b(X?SB\d?|SMS)\b/)?.[1] ?? null })
+        days.push({ date: row.date, kind: 'standby', label: duties.match(/\b(X?SB\d?|SMS|RFD)\b/)?.[1] ?? null })
         continue
       }
       if (/\bSEP\b/.test(duties)) {

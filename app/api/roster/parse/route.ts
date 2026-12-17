@@ -58,8 +58,11 @@ const FLT = /^[A-Z]{2,3}\d{2,4}[A-Z]?$/
 const AP = /^\*?[A-Z]{3,4}$/
 // 2026-09-02 라이언님 9월 실로스터에서 수집(미인식 코드 notes 경로): OFF가 세트에
 // 정작 없었다 + XSB1/XSB2(스탠바이 변형) + SEP(지상 안전훈련) 추가
-const OFF = new Set(['OFF', 'RERP', 'RFD', 'PHDO', 'DO', 'AL', 'VAC'])
-const SBY = new Set(['SB', 'SB1', 'SB2', 'SB3', 'SMS', 'XSB1', 'XSB2', 'XSB3'])
+// 2026-12-17 1월 실로스터: B/L(Business leave)=휴무 추가 — 슬래시 때문에 미인식 코드 보고에도 안 걸리고
+// 조용히 빠졌다. SB4 추가. RFD는 "Reserve for duties 07:00-23:00"이고 회사 통계 Off Days에도
+// 안 들어가므로 휴무가 아니라 대기다 (라이언님 확정)
+const OFF = new Set(['OFF', 'RERP', 'PHDO', 'DO', 'AL', 'VAC', 'B/L'])
+const SBY = new Set(['SB', 'SB1', 'SB2', 'SB3', 'SB4', 'SMS', 'XSB1', 'XSB2', 'XSB3', 'XSB4', 'RFD'])
 const GND = new Set(['SEP'])   // 지상 훈련·교육 — 달력엔 ground(회색)
 const DOW = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
 
@@ -326,6 +329,7 @@ export async function POST(req: NextRequest) {
   const unknownCodes = new Set<string>()
   let offDays = 0
   let standbyDays = 0
+  let prevDutyIdx = -1   // 바로 앞 컬럼 듀티의 첫 비행 — 자정 넘긴 듀티 종료 시각을 여기 붙인다
   let bare = 0   // 편명만 읽히고 구간·시각이 하나도 없는 줄 — 넣지 않는다 (아래 참고)
 
   for (let ci = 0; ci < cols.length; ci++) {
@@ -335,8 +339,8 @@ export async function POST(req: NextRequest) {
     const date = `${colYear}-${mm}-${dd}`
     const toks = colToks[ci].sort().map((s) => s.split('|')[2])
     // 듀티: 컬럼 맨 위 시각 = 리포트, 맨 아래 시각 = 듀티 종료 (비행 블록 밖)
-    const reportTime = toks.length && TIME.test(toks[0]) ? toks[0] : null
-    const dutyEndTime = toks.length && TIME.test(toks[toks.length - 1]) ? toks[toks.length - 1] : null
+    let reportTime = toks.length && TIME.test(toks[0]) ? toks[0] : null
+    let dutyEndTime = toks.length && TIME.test(toks[toks.length - 1]) ? toks[toks.length - 1] : null
     const firstFlightIdx = flights.length
     const dayCodes: { kind: 'off' | 'standby' | 'ground'; label: string }[] = []
     let i = 0
@@ -346,21 +350,36 @@ export async function POST(req: NextRequest) {
       else if (SBY.has(t)) { standbyDays++; dayCodes.push({ kind: 'standby', label: t }); i++ }
       else if (GND.has(t)) { standbyDays++; dayCodes.push({ kind: 'ground', label: t }); i++ }
       else if (t === '↓') {
-        // 전날 자정 넘김 비행의 도착 부분: ↓ [공항] [시간]
-        let ap: string | null = null
-        let tm: string | null = null
+        // 전날에서 넘어온 부분: ↓ [공항] [도착 시각] [기종] [듀티 종료]
+        //   · 비행이 자정을 넘었으면 네 칸 다, 비행은 끝나고 듀티만 넘었으면 종료 시각 하나만 온다
+        //   · 전날이 스탠바이면(SB4 22:00→06:00) 그 시각은 대기 종료 — 붙일 비행이 없어 버린다
         let j = i + 1
-        while (j < toks.length && (AP.test(toks[j]) || TIME.test(toks[j]))) {
-          if (TIME.test(toks[j])) tm = toks[j]
-          else if (AP.test(toks[j])) ap = toks[j].replace(/^\*/, '')
-          j++
-        }
         const prev = flights[flights.length - 1]
         if (prev && !prev.destination) {
+          let ap: string | null = null
+          let tm: string | null = null
+          while (j < toks.length && ((!ap && AP.test(toks[j])) || (!tm && TIME.test(toks[j])))) {
+            if (TIME.test(toks[j])) tm = toks[j]
+            else ap = toks[j].replace(/^\*/, '')
+            j++
+          }
           prev.destination = ap
           prev.sta = tm
           prev.overnight = true
+          if (j < toks.length && /^\[[A-Z0-9]+\]$/.test(toks[j])) {
+            const code = toks[j].slice(1, -1)
+            prev.aircraft_type = prev.aircraft_type ?? TYPE_MAP[code] ?? code
+            j++
+          }
         }
+        if (j < toks.length && TIME.test(toks[j])) {
+          if (prevDutyIdx >= 0 && !flights[prevDutyIdx].duty_end_time) flights[prevDutyIdx].duty_end_time = toks[j]
+          // 이 시각이 컬럼의 마지막이면 오늘 듀티의 종료가 아니다
+          if (j === toks.length - 1) dutyEndTime = null
+          j++
+        }
+        // 같은 날 새 듀티가 이어지면 다음 시각이 그 리포트다
+        if (j < toks.length && TIME.test(toks[j])) reportTime = toks[j]
         i = j
       } else if (FLT.test(t) && !TIME.test(t)) {
         const f: ParsedRosterFlight = {
@@ -400,6 +419,7 @@ export async function POST(req: NextRequest) {
         i++ // 듀티 시작/종료 시각 등은 건너뜀
       }
     }
+    prevDutyIdx = flights.length > firstFlightIdx ? firstFlightIdx : -1
     // 그날 첫 비행에 듀티 시각 붙이기
     if (flights.length > firstFlightIdx) {
       flights[firstFlightIdx].report_time = reportTime

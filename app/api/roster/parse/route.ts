@@ -46,6 +46,8 @@ export type ParsedRosterDay = {
   date: string                                    // "2026-09-05"
   kind: 'off' | 'standby' | 'sim' | 'ground'
   label: string | null                            // 회사 코드 원문 (DO, SB1…)
+  start_time?: string | null                      // 대기 시간대 "HH:MM" (3.2.3 앱부터 읽음)
+  end_time?: string | null
 }
 
 const TYPE_MAP: Record<string, string> = {
@@ -330,6 +332,7 @@ export async function POST(req: NextRequest) {
   let offDays = 0
   let standbyDays = 0
   let prevDutyIdx = -1   // 바로 앞 컬럼 듀티의 첫 비행 — 자정 넘긴 듀티 종료 시각을 여기 붙인다
+  let prevStandby: ParsedRosterDay | null = null   // 바로 앞 컬럼이 대기였으면 그 행 — 자정 넘긴 종료 시각용
   let bare = 0   // 편명만 읽히고 구간·시각이 하나도 없는 줄 — 넣지 않는다 (아래 참고)
 
   for (let ci = 0; ci < cols.length; ci++) {
@@ -352,7 +355,7 @@ export async function POST(req: NextRequest) {
       else if (t === '↓') {
         // 전날에서 넘어온 부분: ↓ [공항] [도착 시각] [기종] [듀티 종료]
         //   · 비행이 자정을 넘었으면 네 칸 다, 비행은 끝나고 듀티만 넘었으면 종료 시각 하나만 온다
-        //   · 전날이 스탠바이면(SB4 22:00→06:00) 그 시각은 대기 종료 — 붙일 비행이 없어 버린다
+        //   · 전날이 스탠바이면(SB4 22:00→06:00) 그 시각은 대기 종료다
         let j = i + 1
         const prev = flights[flights.length - 1]
         if (prev && !prev.destination) {
@@ -374,6 +377,7 @@ export async function POST(req: NextRequest) {
         }
         if (j < toks.length && TIME.test(toks[j])) {
           if (prevDutyIdx >= 0 && !flights[prevDutyIdx].duty_end_time) flights[prevDutyIdx].duty_end_time = toks[j]
+          else if (prevStandby && prevStandby.start_time && !prevStandby.end_time) prevStandby.end_time = toks[j]
           // 이 시각이 컬럼의 마지막이면 오늘 듀티의 종료가 아니다
           if (j === toks.length - 1) dutyEndTime = null
           j++
@@ -419,6 +423,7 @@ export async function POST(req: NextRequest) {
         i++ // 듀티 시작/종료 시각 등은 건너뜀
       }
     }
+    prevStandby = null
     prevDutyIdx = flights.length > firstFlightIdx ? firstFlightIdx : -1
     // 그날 첫 비행에 듀티 시각 붙이기
     if (flights.length > firstFlightIdx) {
@@ -429,7 +434,15 @@ export async function POST(req: NextRequest) {
       const kind = dayCodes.some((c) => c.kind === 'standby') ? 'standby' as const
         : dayCodes.some((c) => c.kind === 'ground') ? 'ground' as const
         : 'off' as const
-      days.push({ date, kind, label: dayCodes.map((c) => c.label).join('/') })
+      const row: ParsedRosterDay = { date, kind, label: dayCodes.map((c) => c.label).join('/') }
+      // 대기 하나뿐인 날만 시간대를 싣는다 — 코드 바로 뒤 시각이 시작, 그다음이 종료(없으면 다음 컬럼 ↓)
+      if (dayCodes.length === 1 && kind === 'standby') {
+        const at = toks.indexOf(dayCodes[0].label)
+        if (TIME.test(toks[at + 1] ?? '')) row.start_time = toks[at + 1]
+        if (row.start_time && TIME.test(toks[at + 2] ?? '')) row.end_time = toks[at + 2]
+        prevStandby = row
+      }
+      days.push(row)
     }
   }
 

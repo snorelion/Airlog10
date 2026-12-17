@@ -46,6 +46,8 @@ export type ParsedRosterDay = {
   date: string                                    // "2026-09-05"
   kind: 'off' | 'standby' | 'sim' | 'ground'
   label: string | null                            // 회사 코드 원문 (DO, SB1…)
+  start_time?: string | null                      // 대기 시간대 "HH:MM" (3.2.3 앱부터 읽음)
+  end_time?: string | null
 }
 
 const TYPE_MAP: Record<string, string> = {
@@ -58,9 +60,13 @@ const FLT = /^[A-Z]{2,3}\d{2,4}[A-Z]?$/
 const AP = /^\*?[A-Z]{3,4}$/
 // 2026-09-02 라이언님 9월 실로스터에서 수집(미인식 코드 notes 경로): OFF가 세트에
 // 정작 없었다 + XSB1/XSB2(스탠바이 변형) + SEP(지상 안전훈련) 추가
-const OFF = new Set(['OFF', 'RERP', 'RFD', 'PHDO', 'DO', 'AL', 'VAC'])
-const SBY = new Set(['SB', 'SB1', 'SB2', 'SB3', 'SMS', 'XSB1', 'XSB2', 'XSB3'])
-const GND = new Set(['SEP'])   // 지상 훈련·교육 — 달력엔 ground(회색)
+// 2026-12-17 1월 실로스터: B/L(Business leave)=휴무 추가 — 슬래시 때문에 미인식 코드 보고에도 안 걸리고
+// 조용히 빠졌다. SB4 추가. RFD는 "Reserve for duties 07:00-23:00"이고 회사 통계 Off Days에도
+// 안 들어가므로 휴무가 아니라 대기다 (라이언님 확정)
+const OFF = new Set(['OFF', 'RERP', 'PHDO', 'DO', 'AL', 'VAC', 'B/L', 'LVUA', 'ROFF'])
+const SBY = new Set(['SB', 'SB1', 'SB2', 'SB3', 'SB4', 'SMS', 'XSB1', 'XSB2', 'XSB3', 'XSB4', 'RFD'])
+const GND = new Set(['SEP', 'GRCR', 'FTL'])   // 지상 훈련·교육 — 달력엔 ground(회색)
+const SIM = new Set(['SOPC', 'SLOF'])   // PDF 설명: SL SIM OPC · SL SIM LOFT (2026-10 로스터)
 const DOW = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
 
 // stats의 오프·스탠바이 집계 — Lion 격자와 같은 셈법 (off 외 전부 standbyDays)
@@ -326,6 +332,8 @@ export async function POST(req: NextRequest) {
   const unknownCodes = new Set<string>()
   let offDays = 0
   let standbyDays = 0
+  let prevDutyIdx = -1   // 바로 앞 컬럼 듀티의 첫 비행 — 자정 넘긴 듀티 종료 시각을 여기 붙인다
+  let prevStandby: ParsedRosterDay | null = null   // 바로 앞 컬럼이 대기였으면 그 행 — 자정 넘긴 종료 시각용
   let bare = 0   // 편명만 읽히고 구간·시각이 하나도 없는 줄 — 넣지 않는다 (아래 참고)
 
   for (let ci = 0; ci < cols.length; ci++) {
@@ -335,32 +343,49 @@ export async function POST(req: NextRequest) {
     const date = `${colYear}-${mm}-${dd}`
     const toks = colToks[ci].sort().map((s) => s.split('|')[2])
     // 듀티: 컬럼 맨 위 시각 = 리포트, 맨 아래 시각 = 듀티 종료 (비행 블록 밖)
-    const reportTime = toks.length && TIME.test(toks[0]) ? toks[0] : null
-    const dutyEndTime = toks.length && TIME.test(toks[toks.length - 1]) ? toks[toks.length - 1] : null
+    let reportTime = toks.length && TIME.test(toks[0]) ? toks[0] : null
+    let dutyEndTime = toks.length && TIME.test(toks[toks.length - 1]) ? toks[toks.length - 1] : null
     const firstFlightIdx = flights.length
-    const dayCodes: { kind: 'off' | 'standby' | 'ground'; label: string }[] = []
+    const dayCodes: { kind: 'off' | 'standby' | 'sim' | 'ground'; label: string }[] = []
     let i = 0
     while (i < toks.length) {
       const t = toks[i]
       if (OFF.has(t)) { offDays++; dayCodes.push({ kind: 'off', label: t }); i++ }
       else if (SBY.has(t)) { standbyDays++; dayCodes.push({ kind: 'standby', label: t }); i++ }
       else if (GND.has(t)) { standbyDays++; dayCodes.push({ kind: 'ground', label: t }); i++ }
+      else if (SIM.has(t)) { standbyDays++; dayCodes.push({ kind: 'sim', label: t }); i++ }
       else if (t === '↓') {
-        // 전날 자정 넘김 비행의 도착 부분: ↓ [공항] [시간]
-        let ap: string | null = null
-        let tm: string | null = null
+        // 전날에서 넘어온 부분: ↓ [공항] [도착 시각] [기종] [듀티 종료]
+        //   · 비행이 자정을 넘었으면 네 칸 다, 비행은 끝나고 듀티만 넘었으면 종료 시각 하나만 온다
+        //   · 전날이 스탠바이면(SB4 22:00→06:00) 그 시각은 대기 종료다
         let j = i + 1
-        while (j < toks.length && (AP.test(toks[j]) || TIME.test(toks[j]))) {
-          if (TIME.test(toks[j])) tm = toks[j]
-          else if (AP.test(toks[j])) ap = toks[j].replace(/^\*/, '')
-          j++
-        }
         const prev = flights[flights.length - 1]
         if (prev && !prev.destination) {
+          let ap: string | null = null
+          let tm: string | null = null
+          while (j < toks.length && ((!ap && AP.test(toks[j])) || (!tm && TIME.test(toks[j])))) {
+            if (TIME.test(toks[j])) tm = toks[j]
+            else ap = toks[j].replace(/^\*/, '')
+            j++
+          }
           prev.destination = ap
           prev.sta = tm
           prev.overnight = true
+          if (j < toks.length && /^\[[A-Z0-9]+\]$/.test(toks[j])) {
+            const code = toks[j].slice(1, -1)
+            prev.aircraft_type = prev.aircraft_type ?? TYPE_MAP[code] ?? code
+            j++
+          }
         }
+        if (j < toks.length && TIME.test(toks[j])) {
+          if (prevDutyIdx >= 0 && !flights[prevDutyIdx].duty_end_time) flights[prevDutyIdx].duty_end_time = toks[j]
+          else if (prevStandby && prevStandby.start_time && !prevStandby.end_time) prevStandby.end_time = toks[j]
+          // 이 시각이 컬럼의 마지막이면 오늘 듀티의 종료가 아니다
+          if (j === toks.length - 1) dutyEndTime = null
+          j++
+        }
+        // 같은 날 새 듀티가 이어지면 다음 시각이 그 리포트다
+        if (j < toks.length && TIME.test(toks[j])) reportTime = toks[j]
         i = j
       } else if (FLT.test(t) && !TIME.test(t)) {
         const f: ParsedRosterFlight = {
@@ -400,16 +425,27 @@ export async function POST(req: NextRequest) {
         i++ // 듀티 시작/종료 시각 등은 건너뜀
       }
     }
+    prevStandby = null
+    prevDutyIdx = flights.length > firstFlightIdx ? firstFlightIdx : -1
     // 그날 첫 비행에 듀티 시각 붙이기
     if (flights.length > firstFlightIdx) {
       flights[firstFlightIdx].report_time = reportTime
       flights[firstFlightIdx].duty_end_time = dutyEndTime
     } else if (dayCodes.length) {
-      // 비행 없는 날만 day 행 — 대표 kind는 standby > ground > off (겹치면 대기·훈련이 실질)
-      const kind = dayCodes.some((c) => c.kind === 'standby') ? 'standby' as const
+      // 비행 없는 날만 day 행 — 대표 kind는 sim > standby > ground > off (겹치면 대기·훈련이 실질)
+      const kind = dayCodes.some((c) => c.kind === 'sim') ? 'sim' as const
+        : dayCodes.some((c) => c.kind === 'standby') ? 'standby' as const
         : dayCodes.some((c) => c.kind === 'ground') ? 'ground' as const
         : 'off' as const
-      days.push({ date, kind, label: dayCodes.map((c) => c.label).join('/') })
+      const row: ParsedRosterDay = { date, kind, label: dayCodes.map((c) => c.label).join('/') }
+      // 대기·SIM·교육 하나뿐인 날만 시간대를 싣는다 — 코드 바로 뒤 시각이 시작, 그다음이 종료(없으면 다음 컬럼 ↓)
+      if (dayCodes.length === 1 && kind !== 'off') {
+        const at = toks.indexOf(dayCodes[0].label)
+        if (TIME.test(toks[at + 1] ?? '')) row.start_time = toks[at + 1]
+        if (row.start_time && TIME.test(toks[at + 2] ?? '')) row.end_time = toks[at + 2]
+        prevStandby = row
+      }
+      days.push(row)
     }
   }
 

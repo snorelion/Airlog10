@@ -34,7 +34,7 @@ export const AIRLINES: AirlineSupport[] = [
   { name: "T'way Air", ko: '티웨이항공', country: 'South Korea', flag: '🇰🇷', photo: true },
   { name: 'Thai AirAsia', ko: '타이에어아시아', country: 'Thailand', flag: '🇹🇭', roster: true }, // Lion과 같은 AIMS 양식 — Lion 파서가 읽는다
   { name: 'Thai Airways', ko: '타이항공', th: 'การบินไทย', country: 'Thailand', flag: '🇹🇭', roster: true },
-  { name: 'Thai Lion Air', ko: '타이라이언에어', country: 'Thailand', flag: '🇹🇭', logbook: true, roster: true },
+  { name: 'Thai Lion Air', ko: '타이라이언에어', country: 'Thailand', flag: '🇹🇭', logbook: true, roster: true, photo: true }, // 크루 포털 표 사진 — 앱 3.2.3부터 (출시 확인 후 추가, 2026-12-20)
 ]
 
 /// 항공사는 아니지만 가져오기가 되는 것 (웹 전용)

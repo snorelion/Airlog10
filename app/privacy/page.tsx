@@ -12,7 +12,7 @@ export const metadata = { title: 'Privacy Policy · AirLog10' }
 // 문의처 — 애플은 개인정보처리방침에 실제 연락 수단을 요구한다.
 // (Namecheap 포워딩: support_air → snorelion@gmail.com)
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-09-06'
+const UPDATED = '2026-12-21'
 
 export default function PrivacyPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -61,7 +61,9 @@ function PrivacyEn() {
         <H>4. Third parties</H>
         <p className="mt-1">
           Vercel (parser hosting) and Apple (iCloud, App Store). Airport and weather information comes from public
-          sources (OurAirports, aviationweather.gov). No advertising and no analytics SDK.
+          sources (OurAirports, aviationweather.gov). ATIS text comes from our server (hosted on Vercel). It sends
+          every app the same list of all airports, so we do not learn which airports you look at. No advertising and
+          no analytics SDK.
         </p>
       </section>
       <section>
@@ -108,7 +110,8 @@ function PrivacyKo() {
         <H>4. 제3자</H>
         <p className="mt-1">
           Vercel(파서 호스팅), Apple(iCloud·App Store). 공항·기상 정보는 공개 데이터(OurAirports, aviationweather.gov)를
-          이용합니다. 광고·분석 SDK는 없습니다.
+          이용합니다. ATIS 원문은 저희 서버(Vercel)에서 받습니다. 모든 앱에 전체 공항 목록을 똑같이 보내므로, 어느
+          공항을 보는지 저희는 알 수 없습니다. 광고·분석 SDK는 없습니다.
         </p>
       </section>
       <section>

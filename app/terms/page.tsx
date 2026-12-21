@@ -7,7 +7,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-09-06'
+const UPDATED = '2026-12-21'
 
 export default function TermsPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -61,7 +61,8 @@ function TermsEn() {
           Weather (METAR / TAF) and airport data shown in the app come from public sources and are provided
           for convenience only. They are <b>not an official briefing</b> and must never be used as the sole
           basis for a flight decision. Always obtain your briefing through your operator or the official
-          government channels. Cached data may be out of date; the app shows when it was last received.
+          government channels. Cached data may be out of date; the app shows when it was last received. ATIS text is
+          shown for reference only and is not for operational use. It may be delayed, incomplete or unavailable.
         </p>
       </section>
       <section>
@@ -112,7 +113,8 @@ function TermsKo() {
           앱에 표시되는 기상(METAR / TAF)과 공항 정보는 공개 자료를 편의상 보여주는 것으로,
           <b> 공식 브리핑이 아닙니다.</b> 비행 판단의 유일한 근거로 삼아서는 안 되며, 브리핑은 반드시
           소속 항공사나 정부 공식 채널을 통해 받으세요. 저장된 자료는 오래된 것일 수 있으며, 앱은
-          마지막으로 받은 시각을 함께 표시합니다.
+          마지막으로 받은 시각을 함께 표시합니다. ATIS 원문은 참고용이며 실제 운항에 사용할 수 없습니다.
+          늦거나 빠진 내용이 있을 수 있고, 제공이 중단될 수도 있습니다.
         </p>
       </section>
       <section>

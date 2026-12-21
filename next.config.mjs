@@ -9,9 +9,9 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // exceljs는 CommonJS + Node 내장모듈 의존 — 서버 라우트에서 그대로 쓰도록 번들 제외
+  // exceljs·solclientjs(ATIS 수신)는 CommonJS + Node 내장모듈 의존 — 서버 라우트에서 그대로 쓰도록 번들 제외
   experimental: {
-    serverComponentsExternalPackages: ['exceljs'],
+    serverComponentsExternalPackages: ['exceljs', 'solclientjs'],
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]

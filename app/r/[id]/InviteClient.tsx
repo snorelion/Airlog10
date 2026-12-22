@@ -11,13 +11,12 @@ const APP_ID = '6797071320'
 export default function InviteClient({ id, code, initial }: { id: string; code: string; initial: WelcomeLang }) {
   const [lang, setLang] = useState<WelcomeLang>(initial)
   const t = INVITE[lang]
-  const [before, after] = t.openNote.split('{id}')
 
   const choose = (next: WelcomeLang) => {
     setLang(next)
     document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`
   }
-  // 앱을 바로 켠 사람도 "Paste" 한 번으로 넣을 수 있게. 복사가 막힌 브라우저면 ID가 화면에 적혀 있다.
+  // 앱이 처음 켜질 때 묻는다 — 거기서 "Paste" 한 번으로 넣는다. 복사가 막힌 브라우저면 화면에 적힌 ID를 직접 쓴다.
   const copy = () => { navigator.clipboard?.writeText(id).catch(() => {}) }
 
   return (
@@ -45,34 +44,44 @@ export default function InviteClient({ id, code, initial }: { id: string; code: 
         <h1 className="mt-5 whitespace-pre-line text-[28px] font-bold leading-[1.28] tracking-tight">{t.title}</h1>
         <p className="mt-3.5 whitespace-pre-line text-[16px] leading-relaxed text-app-sub">{t.sub}</p>
 
-        <Step label={t.step1}>
-          <a href={`https://apps.apple.com/redeem?ctx=offercodes&id=${APP_ID}&code=${encodeURIComponent(code)}`} onClick={copy}
-            className="block rounded-2xl bg-app-btn py-3.5 text-center text-[17px] font-semibold text-white transition hover:opacity-90">
-            {t.get}
-          </a>
-          <p className="mt-3 text-[14px] leading-relaxed text-app-sub">{t.getNote}</p>
-        </Step>
-        <Step label={t.step2}>
-          <a href={`airlog10://refer/${id}`} onClick={copy}
-            className="block rounded-2xl border-[1.5px] border-app-accent py-3.5 text-center text-[17px] font-semibold text-app-accent transition hover:bg-app-accent-soft">
-            {t.open}
-          </a>
-          <p className="mt-3 text-[14px] leading-relaxed text-app-sub">
-            {before}<b className="select-all font-semibold tracking-wide text-app-text">{id}</b>{after}
-          </p>
-        </Step>
+        <a href={`https://apps.apple.com/redeem?ctx=offercodes&id=${APP_ID}&code=${encodeURIComponent(code)}`} onClick={copy}
+          className="mt-7 block rounded-2xl bg-app-btn py-4 text-center text-[18px] font-semibold text-white transition hover:opacity-90">
+          {t.get}
+        </a>
+        <p className="mt-3 text-[14px] leading-relaxed text-app-sub">{t.getNote}</p>
 
-        <p className="mt-5 whitespace-pre-line text-[13px] leading-relaxed text-app-sub">{t.foot}</p>
+        <section className="mt-6 rounded-2xl border border-app-line bg-app-surface p-5 text-left">
+          <h2 className="text-[14px] font-semibold text-app-accent">{t.afterTitle}</h2>
+          <ol className="mt-3 space-y-3">
+            {t.after.map((line, i) => (
+              <li key={i} className="flex gap-3 text-[15px] leading-6">
+                <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-app-accent-soft text-[13px] font-semibold text-app-accent">{i + 1}</span>
+                <span className="min-w-0"><Bold text={line} /></span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4 border-t border-app-line pt-4">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-[14px] text-app-sub">{t.idLabel}</span>
+              <b className="select-all text-[17px] font-semibold tracking-[0.12em]">{id}</b>
+            </p>
+            <p className="mt-1 text-[13px] leading-relaxed text-app-sub">{t.idNote}</p>
+          </div>
+        </section>
+
+        <p className="mt-5 text-[14px] leading-relaxed text-app-sub">
+          {t.openHint}
+          <a href={`airlog10://refer/${id}`} onClick={copy}
+            className="block py-2 font-semibold text-app-accent underline underline-offset-4">{t.open}</a>
+        </p>
+
+        <p className="mt-4 whitespace-pre-line text-[13px] leading-relaxed text-app-sub">{t.foot}</p>
       </main>
     </div>
   )
 }
 
-function Step({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 rounded-2xl border border-app-line bg-app-surface p-5 text-left first-of-type:mt-7">
-      <p className="mb-2.5 text-[14px] font-semibold text-app-accent">{label}</p>
-      {children}
-    </section>
-  )
+/// *별표* 사이를 굵게
+function Bold({ text }: { text: string }) {
+  return <>{text.split('*').map((part, i) => (i % 2 ? <b key={i} className="font-semibold">{part}</b> : part))}</>
 }

@@ -7,7 +7,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-12-21'
+const UPDATED = '2026-12-22'
 
 export default function TermsPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -66,7 +66,22 @@ function TermsEn() {
         </p>
       </section>
       <section>
-        <H>5. Limitation of liability</H>
+        <H>5. Invite friends</H>
+        <p className="mt-1">
+          Monthly and yearly subscribers can create an invite link. You earn one free month when a friend enters your ID
+          within 14 days of first getting AirLog10 and before paying for it, and then pays for the yearly plan within 12
+          months. You can earn up to 12 free months in any 12 months. Nothing is earned if your friend leaves without
+          paying, or gets a refund before you take the free month.
+        </p>
+        <p className="mt-2">
+          Free months are given as an Apple subscription offer, one at a time, starting on your next billing date. Your
+          subscription then renews at its regular price until you cancel. Free months have no cash value and cannot be
+          transferred. You may not invite yourself. We may change or end the program at any time; free months you have
+          already earned stay yours unless they were earned by abuse.
+        </p>
+      </section>
+      <section>
+        <H>6. Limitation of liability</H>
         <p className="mt-1">
           The Service is provided &ldquo;as is&rdquo;. To the extent permitted by law, the operator is not liable
           for loss of data or for any damage arising from interruption of the Service. Please export a CSV
@@ -74,7 +89,7 @@ function TermsEn() {
         </p>
       </section>
       <section>
-        <H>6. Changes</H>
+        <H>7. Changes</H>
         <p className="mt-1">
           These terms may change. We will announce any significant change in the app. Questions can be sent
           to <a href={`mailto:${CONTACT}`} className="text-app-accent underline">{CONTACT}</a>.
@@ -118,7 +133,20 @@ function TermsKo() {
         </p>
       </section>
       <section>
-        <H>5. 책임의 한계</H>
+        <H>5. 친구 초대</H>
+        <p className="mt-1">
+          월간·연간 구독자는 초대 링크를 만들 수 있습니다. 친구가 AirLog10을 처음 받은 지 14일 이내, 결제하기 전에 추천
+          ID를 넣고 12개월 안에 연간 요금을 결제하면 1개월 무료를 한 번 드립니다. 12개월 동안 최대 12개월까지 받을 수
+          있습니다. 친구가 결제하지 않고 그만두거나, 무료 한 달을 받기 전에 환불하면 드리지 않습니다.
+        </p>
+        <p className="mt-2">
+          무료 한 달은 Apple 구독 혜택으로 한 번에 하나씩, 다음 결제일부터 적용됩니다. 그 뒤에는 해지할 때까지 원래
+          요금으로 자동 갱신됩니다. 현금으로 바꾸거나 양도할 수 없으며, 자기 자신을 추천할 수 없습니다. 프로그램은
+          언제든 바뀌거나 끝날 수 있지만, 부정하게 얻은 경우가 아니라면 이미 받은 무료 한 달은 그대로 유지됩니다.
+        </p>
+      </section>
+      <section>
+        <H>6. 책임의 한계</H>
         <p className="mt-1">
           서비스는 &ldquo;있는 그대로&rdquo; 제공되며, 데이터 손실·서비스 중단으로 인한 손해에 대해
           운영자는 법이 허용하는 범위에서 책임을 지지 않습니다. 중요한 데이터는 CSV 내보내기로
@@ -126,7 +154,7 @@ function TermsKo() {
         </p>
       </section>
       <section>
-        <H>6. 변경</H>
+        <H>7. 변경</H>
         <p className="mt-1">
           약관은 필요 시 변경될 수 있으며, 중요한 변경은 앱 내에서 안내합니다. 문의는{' '}
           <a href={`mailto:${CONTACT}`} className="text-app-accent underline">{CONTACT}</a> 로 보내주세요.

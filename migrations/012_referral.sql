@@ -69,5 +69,7 @@ alter table public.referral_tokens   enable row level security;
 alter table public.referrals         enable row level security;
 revoke all on public.referral_settings, public.referral_members, public.referral_tokens, public.referrals
   from anon, authenticated;
+grant all on public.referral_settings, public.referral_members, public.referral_tokens, public.referrals
+  to service_role;
 
 notify pgrst, 'reload schema';

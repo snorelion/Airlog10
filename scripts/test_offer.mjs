@@ -54,8 +54,8 @@ await t('애플 서명이 없거나 가짜면 401', async () => {
 const box = getVerifiers().sandbox
 let app = { appTransactionId: '704000000000001' }
 box.verifyAndDecodeAppTransaction = async () => app
-await t('연간: 애플 문서의 모양대로, 그 계정에 묶어 서명한다', async () => {
-  for (const [productId, offerId] of [['com.airlog10.app.yearly', 'referral_1m_yearly']]) {
+await t('월간·연간: 애플 문서의 모양대로, 그 계정에 묶어 서명한다', async () => {
+  for (const [productId, offerId] of [['com.airlog10.app.monthly', 'referral_1m_monthly'], ['com.airlog10.app.yearly', 'referral_1m_yearly']]) {
     const [status, body] = await call(H, { productId })
     assert.equal(status, 200); assert.equal(body.offerId, offerId)
     const [h, b] = read(body.jws)
@@ -68,8 +68,8 @@ await t('같은 요청도 매번 다른 일회용 번호', async () => {
   const a = read((await call(H, yearly))[1].jws)[1].nonce, b = read((await call(H, yearly))[1].jws)[1].nonce
   assert.notEqual(a, b)
 })
-await t('월간(추천에서 뺌)·모르는 상품·깨진 요청은 400', async () => {
-  for (const b of [{}, { productId: 'com.airlog10.app.monthly' }, { productId: 'x' }, { productId: 'toString' }, { productId: 1 }, null, [], 'x{', undefined]) assert.deepEqual(await call(H, b), [400, { error: 'unknown_product' }])
+await t('모르는 상품·깨진 요청은 400', async () => {
+  for (const b of [{}, { productId: 'x' }, { productId: 'toString' }, { productId: 1 }, null, [], 'x{', undefined]) assert.deepEqual(await call(H, b), [400, { error: 'unknown_product' }])
 })
 await t('계정 번호가 없으면 서명하지 않는다', async () => { app = {}; assert.equal((await call(H, yearly))[0], 422); app = { appTransactionId: '7' } })
 await t('키가 없으면 503, 틀린 키면 500 — 키 내용은 기록에 남지 않는다', async () => {

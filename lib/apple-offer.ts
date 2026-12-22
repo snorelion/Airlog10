@@ -11,9 +11,11 @@
 import { PromotionalOfferV2SignatureCreator } from '@apple/app-store-server-library'
 import { BUNDLE_ID } from './app-auth'
 
-/// 추천 보상은 **연간만** (2026-12-22 라이언님: 월간은 추천에서 뺀다). 월간은 여기 없으니 서명이 나가지 않는다.
+/// 추천인은 월간·연간 구독자 모두 — 자기가 쓰는 상품의 1개월 무료를 받는다 (2026-12-22 라이언님).
+/// 상품마다 오퍼가 따로 있어야 한다: 월간 회원이 연간 오퍼를 받으면 연간으로 바뀌어 버린다.
 /// App Store Connect에 만든 프로모션 오퍼 식별자와 글자까지 같아야 한다.
 export const REFERRAL_OFFERS: Record<string, string> = {
+  'com.airlog10.app.monthly': 'referral_1m_monthly',
   'com.airlog10.app.yearly': 'referral_1m_yearly',
 }
 

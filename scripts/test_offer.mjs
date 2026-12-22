@@ -32,7 +32,7 @@ const call = async (headers, body) => {
   assert.equal(r.headers.get('cache-control'), 'no-store')
   return [r.status, await r.json()]
 }
-const H = { 'X-AirLog10-App-Transaction': 'fake' }, monthly = { productId: 'com.airlog10.app.monthly' }
+const H = { 'X-AirLog10-App-Transaction': 'fake' }, yearly = { productId: 'com.airlog10.app.yearly' }
 let n = 0
 const t = async (name, f) => { await f(); n++; console.log('통과', name) }
 const quiet = async (f) => { const w = console.warn, e = console.error, out = []; console.warn = console.error = (...a) => out.push(a.join(' ')); try { return [await f(), out.join('\n')] } finally { console.warn = w; console.error = e } }
@@ -43,19 +43,19 @@ const read = (jws) => {
 }
 
 await t('스위치가 없거나 1이 아니면 없는 주소(404)', async () => {
-  for (const o of [{}, { OFFER_TEST_ENABLED: '0' }, { OFFER_TEST_ENABLED: 'true' }]) { set({ ...keyEnv, ...o }); assert.deepEqual(await call(H, monthly), [404, { error: 'not_found' }]) }
+  for (const o of [{}, { OFFER_TEST_ENABLED: '0' }, { OFFER_TEST_ENABLED: 'true' }]) { set({ ...keyEnv, ...o }); assert.deepEqual(await call(H, yearly), [404, { error: 'not_found' }]) }
 })
 await t('애플 서명이 없거나 가짜면 401', async () => {
   set({ ...keyEnv, OFFER_TEST_ENABLED: '1' })
-  assert.equal((await call({}, monthly))[0], 401)
-  for (const bad of ['fake', 'a.b.c', 'e30.e30.e30']) assert.deepEqual((await quiet(() => call({ 'X-AirLog10-App-Transaction': bad }, monthly)))[0], [401, { error: 'app_transaction_rejected' }])
+  assert.equal((await call({}, yearly))[0], 401)
+  for (const bad of ['fake', 'a.b.c', 'e30.e30.e30']) assert.deepEqual((await quiet(() => call({ 'X-AirLog10-App-Transaction': bad }, yearly)))[0], [401, { error: 'app_transaction_rejected' }])
 })
 // 여기부터는 애플 확인을 통과했다고 친다
 const box = getVerifiers().sandbox
 let app = { appTransactionId: '704000000000001' }
 box.verifyAndDecodeAppTransaction = async () => app
-await t('월간·연간: 애플 문서의 모양대로, 그 계정에 묶어 서명한다', async () => {
-  for (const [productId, offerId] of [['com.airlog10.app.monthly', 'referral_1m_monthly'], ['com.airlog10.app.yearly', 'referral_1m_yearly']]) {
+await t('연간: 애플 문서의 모양대로, 그 계정에 묶어 서명한다', async () => {
+  for (const [productId, offerId] of [['com.airlog10.app.yearly', 'referral_1m_yearly']]) {
     const [status, body] = await call(H, { productId })
     assert.equal(status, 200); assert.equal(body.offerId, offerId)
     const [h, b] = read(body.jws)
@@ -65,17 +65,17 @@ await t('월간·연간: 애플 문서의 모양대로, 그 계정에 묶어 서
   }
 })
 await t('같은 요청도 매번 다른 일회용 번호', async () => {
-  const a = read((await call(H, monthly))[1].jws)[1].nonce, b = read((await call(H, monthly))[1].jws)[1].nonce
+  const a = read((await call(H, yearly))[1].jws)[1].nonce, b = read((await call(H, yearly))[1].jws)[1].nonce
   assert.notEqual(a, b)
 })
-await t('모르는 상품·깨진 요청은 400', async () => {
-  for (const b of [{}, { productId: 'x' }, { productId: 'toString' }, { productId: 1 }, null, [], 'x{', undefined]) assert.deepEqual(await call(H, b), [400, { error: 'unknown_product' }])
+await t('월간(추천에서 뺌)·모르는 상품·깨진 요청은 400', async () => {
+  for (const b of [{}, { productId: 'com.airlog10.app.monthly' }, { productId: 'x' }, { productId: 'toString' }, { productId: 1 }, null, [], 'x{', undefined]) assert.deepEqual(await call(H, b), [400, { error: 'unknown_product' }])
 })
-await t('계정 번호가 없으면 서명하지 않는다', async () => { app = {}; assert.equal((await call(H, monthly))[0], 422); app = { appTransactionId: '7' } })
+await t('계정 번호가 없으면 서명하지 않는다', async () => { app = {}; assert.equal((await call(H, yearly))[0], 422); app = { appTransactionId: '7' } })
 await t('키가 없으면 503, 틀린 키면 500 — 키 내용은 기록에 남지 않는다', async () => {
-  for (const k of Object.keys(keyEnv)) { set({ ...keyEnv, OFFER_TEST_ENABLED: '1', [k]: ' ' }); assert.deepEqual(await call(H, monthly), [503, { error: 'signing_key_missing' }]) }
+  for (const k of Object.keys(keyEnv)) { set({ ...keyEnv, OFFER_TEST_ENABLED: '1', [k]: ' ' }); assert.deepEqual(await call(H, yearly), [503, { error: 'signing_key_missing' }]) }
   set({ ...keyEnv, OFFER_TEST_ENABLED: '1', APPLE_IAP_KEY: 'SECRETSECRET' })
-  const [r, out] = await quiet(() => call(H, monthly))
+  const [r, out] = await quiet(() => call(H, yearly))
   assert.deepEqual(r, [500, { error: 'signing_failed' }]); assert.ok(!out.includes('SECRET'))
 })
 await t('붙여넣다 줄바꿈이 깨진 키도 읽는다', async () => {

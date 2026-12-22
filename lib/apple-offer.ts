@@ -11,9 +11,9 @@
 import { PromotionalOfferV2SignatureCreator } from '@apple/app-store-server-library'
 import { BUNDLE_ID } from './app-auth'
 
-/// 상품마다 하나 — App Store Connect에 만든 프로모션 오퍼 식별자와 글자까지 같아야 한다.
+/// 추천 보상은 **연간만** (2026-12-22 라이언님: 월간은 추천에서 뺀다). 월간은 여기 없으니 서명이 나가지 않는다.
+/// App Store Connect에 만든 프로모션 오퍼 식별자와 글자까지 같아야 한다.
 export const REFERRAL_OFFERS: Record<string, string> = {
-  'com.airlog10.app.monthly': 'referral_1m_monthly',
   'com.airlog10.app.yearly': 'referral_1m_yearly',
 }
 

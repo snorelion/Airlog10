@@ -353,7 +353,7 @@ export class Referral {
   // ── 앱에 보여 줄 것 ── 친구의 이름·결제·월간 여부는 싣지 않는다.
 
   async view(me: string, gotAppAt: number | undefined) {
-    const [{ open }, member, rows, joined] = await Promise.all([
+    const [{ open, friendCode }, member, rows, joined] = await Promise.all([
       this.settings(), this.member(me), this.rows('referrer', me), this.rows('friend', me),
     ])
     const current = rows.find((r) => r.status === 'used' && Date.parse(r.used_until ?? '') > this.now)
@@ -369,6 +369,8 @@ export class Referral {
       friends: rows.map((r) => this.friendView(r)),
       joined: joined.length > 0,
       canJoin: open && !joined.length && this.canJoin(gotAppAt),
+      // 초대 페이지에 있는 것과 같은 공개 코드. TestFlight에는 주지 않는다 — 누르면 진짜 App Store 구독이 시작된다.
+      friendCode: open && joined.length && this.env === 'prod' ? friendCode : null,
     }
   }
 

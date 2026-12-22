@@ -196,6 +196,14 @@ await t('친구 등록: 한 번만, 14일 안, 결제 전에만. 자기 ID와 �
   assert.deepEqual(await call(f, 'join', { code }), [409, { error: 'already' }])
   assert.equal(T.referrals.length, 1)
 })
+await t('3개월 무료 코드: ID를 넣은 친구에게만. TestFlight이거나 멈추면 주지 않는다', async () => {
+  const code = await link(), f = fresh()
+  assert.equal((await call(f, 'sync'))[1].friendCode, null)
+  assert.equal((await call(f, 'join', { code }))[1].friendCode, 'CREW3M')
+  assert.equal((await call(lion, 'sync'))[1].friendCode, null)
+  T.referral_settings[0].enabled = false
+  assert.equal((await call(f, 'sync'))[1].friendCode, null)
+})
 await t('ID만 넣어서는 아무 보상도 없다. 추천인에게는 이름 없이 Friend 1', async () => {
   const code = await link(); await call(fresh(), 'join', { code })
   const v = await look()

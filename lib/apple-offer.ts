@@ -1,0 +1,41 @@
+// ── 애플 프로모션 오퍼 서명 (추천 프로그램, 2026-12-22) ──
+//
+// 추천 보상 "1개월 무료"는 애플의 프로모션 오퍼로 준다. 앱이 오퍼를 사려면 **우리 서버의 서명(JWS)** 이 있어야 하고,
+// 서명 키는 여기(Vercel 환경변수)에만 있다. 앱에는 넣지 않는다.
+//
+// 환경변수 (App Store Connect → 사용자 및 액세스 → 통합 → 앱 내 구입):
+//   APPLE_IAP_KEY_ID    키 ID
+//   APPLE_IAP_ISSUER_ID 발급자 ID (같은 화면 위쪽)
+//   APPLE_IAP_KEY       내려받은 .p8 파일의 내용 전체
+
+import { PromotionalOfferV2SignatureCreator } from '@apple/app-store-server-library'
+import { BUNDLE_ID } from './app-auth'
+
+/// 상품마다 하나 — App Store Connect에 만든 프로모션 오퍼 식별자와 글자까지 같아야 한다.
+export const REFERRAL_OFFERS: Record<string, string> = {
+  'com.airlog10.app.monthly': 'referral_1m_monthly',
+  'com.airlog10.app.yearly': 'referral_1m_yearly',
+}
+
+/// Vercel 칸에 붙여넣을 때 줄바꿈이 사라지거나 \n 글자로 바뀌어도 읽히게 다시 만든다.
+export function toPem(raw: string): string {
+  const body = raw
+    .replace(/\\n/g, '\n')
+    .replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '')
+    .replace(/["'\s]/g, '')
+  const lines = body.match(/.{1,64}/g) ?? []
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----\n`
+}
+
+export type OfferSigner = (productId: string, offerId: string, appTransactionId: string) => string
+
+/// 키가 아직 없으면 null.
+export function offerSigner(env: Record<string, string | undefined> = process.env): OfferSigner | null {
+  const keyId = env.APPLE_IAP_KEY_ID?.trim()
+  const issuerId = env.APPLE_IAP_ISSUER_ID?.trim()
+  const key = env.APPLE_IAP_KEY
+  if (!keyId || !issuerId || !key?.trim()) return null
+  const creator = new PromotionalOfferV2SignatureCreator(toPem(key), keyId, issuerId, BUNDLE_ID)
+  // appTransactionId에 묶는다 — 그 애플 계정이 아니면 이 서명을 쓸 수 없다.
+  return (productId, offerId, appTransactionId) => creator.createSignature(productId, offerId, appTransactionId)
+}

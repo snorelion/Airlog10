@@ -27,7 +27,7 @@ export const RECEIPT_HEADER = 'x-airlog10-transaction'
 export const DEVICE_HEADER = 'x-airlog10-device'
 export const FREE_LEFT_HEADER = 'X-AirLog10-Free-Left'
 export const FREE_LIMIT = 3
-const BUNDLE_ID = 'com.airlog10.app'
+export const BUNDLE_ID = 'com.airlog10.app'
 const APP_APPLE_ID = 6797071320
 const PRODUCT_IDS = new Set(['com.airlog10.app.monthly', 'com.airlog10.app.yearly'])
 const DAILY_LIMIT = 40
@@ -43,7 +43,7 @@ export type ParseAuth =
 export type ParseAuthError = { error: string; status: number }
 
 let verifiers: { prod: SignedDataVerifier; sandbox: SignedDataVerifier } | null = null
-function getVerifiers() {
+export function getVerifiers() {
   if (!verifiers) {
     const roots = [Buffer.from(APPLE_ROOT_CA_G3_B64, 'base64')]
     verifiers = {

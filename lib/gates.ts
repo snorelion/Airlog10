@@ -25,6 +25,12 @@ const KST = 9 * HOUR
 const KEEP_AFTER_STD = 3 * HOUR
 /** 목록에서 사라진 편은 이만큼 두었다가 뺀다 (취소·편명 변경. 잠깐 빠졌다 돌아오는 일도 있다) */
 const KEEP_UNSEEN = 3 * HOUR
+/**
+ * 출발 예정이 이만큼 안으로 다가온 뒤에 바뀐 게이트만 앱에 '바뀜'(주황, was …)으로 알린다 (2026-12-24 라이언님 결정).
+ * 인천은 오후 4시쯤 다음 날 게이트를 한꺼번에 다시 짜서, 전부 알리면 네 편 중 한 편이 주황이 된다.
+ * 그 전에 바뀐 편도 새 게이트는 그대로 준다 — 파란색으로 보일 뿐이다.
+ */
+const TELL_CHANGE_WITHIN = 3 * HOUR
 
 /** 이번에 읽은 출발편 하나 */
 export type GateRow = { airport: string; flight: string; dest: string; std: number; gate: string }
@@ -37,6 +43,7 @@ export type StoredGate = {
   std: number
   gate: string // '' = 지금은 비어 있음 (last 를 기억하려고 남긴 줄)
   was?: string // 바뀌기 전 게이트
+  wasAt?: number // 바뀐 것을 안 시각. 앱에는 주지 않는다. 없는 줄(2026-12-24 전)은 언제 바뀌었는지 모르니 알리지 않는다
   last?: string // 비기 전의 게이트. 앱에는 주지 않는다
   seenAt: number // 이 게이트를 공항 목록에서 마지막으로 본 시각
 }
@@ -207,8 +214,8 @@ export function mergeGates(stored: StoredGate[], rows: GateRow[], now: number): 
       airport: r.airport, flight: r.flight, dest: r.dest, std: sec(r.std), gate: r.gate, seenAt: sec(now),
     }
     if (!r.gate) next.last = before
-    else if (before && before !== r.gate) next.was = before
-    else if (old?.gate === r.gate && old.was) next.was = old.was
+    else if (before && before !== r.gate) { next.was = before; next.wasAt = sec(now) }
+    else if (old?.gate === r.gate && old.was) { next.was = old.was; next.wasAt = old.wasAt }
     map.set(k, next)
   })
 
@@ -219,12 +226,16 @@ export function mergeGates(stored: StoredGate[], rows: GateRow[], now: number): 
 
 const sec = (ms: number) => Math.floor(ms / 1000)
 
+/** 앱에 '바뀜'으로 알릴 편인가 — 출발이 가까워진 뒤(또는 예정 시각이 지난 뒤)에 바뀐 것만 */
+const tellsChange = (r: StoredGate) =>
+  !!r.was && r.wasAt !== undefined && r.wasAt * 1000 >= r.std * 1000 - TELL_CHANGE_WITHIN
+
 /** 앱에 보내는 모양 — 게이트가 있는 편만 */
 export const toGatePayload = (rows: StoredGate[], now: number) =>
   rows
     .filter((r) => r.gate && r.std * 1000 > now - KEEP_AFTER_STD)
     .map((r) => ({
       airport: r.airport, flight: r.flight, dest: r.dest, std: r.std, gate: r.gate,
-      ...(r.was ? { was: r.was } : {}),
+      ...(tellsChange(r) ? { was: r.was } : {}),
       seenAt: r.seenAt,
     }))

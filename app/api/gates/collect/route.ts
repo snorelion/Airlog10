@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { GATE_SOURCES, mergeGates, readGates, type GateSource, type StoredGate } from '@/lib/gates'
+import { GATE_SOURCES, mergeGates, readGates, toGatePayload, type GateSource, type StoredGate } from '@/lib/gates'
 import { createAdminClient } from '@/lib/supabase-admin'
 
 // 10분마다 Vercel Cron이 부른다 (vercel.json). 공항의 출발편 목록을 받아 gate_feeds 에 채운다.
@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
       withGate: got.rows.filter((r) => r.gate).length,
       airports: Array.from(new Set(got.rows.map((r) => r.airport))).sort().join(' '),
       changed: flights?.filter((x) => x.was).length ?? 0,
+      orange: flights ? toGatePayload(flights, now).filter((x) => x.was).length : 0, // 앱에 '바뀜'으로 나가는 편
       dropped: got.dropped,
       fields: got.fields.join(' '),
       error,

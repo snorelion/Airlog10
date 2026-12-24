@@ -134,6 +134,36 @@ await t('합치기: 같은 편이 게이트가 다른 두 줄로 와도 받을 �
   for (let i = 1; i < 5; i++) s = mergeGates(s, i % 2 ? two.slice().reverse() : two, min(i * 10))
   assert.deepEqual([s.length, s[0].gate, s[0].was], [1, '114', undefined])
 })
+await t('바뀜 알림: 출발 3시간 안에 바뀐 것만. 그 전에 바뀐 편은 새 게이트만 준다', () => {
+  // SL391 은 16:20 출발. 바뀐 때(분)를 13:20(정확히 3시간 전) 앞뒤로 옮겨 본다
+  const std = at('2026-12-24T16:20:00+09:00')
+  const shown = (minBefore) => {
+    const when = std - minBefore * 60_000
+    const s = mergeGates(mergeGates([], [row('SL391', '114')], when - 600_000), [row('SL391', '118')], when)
+    const p = toGatePayload(s, when)[0]
+    assert.equal(p.gate, '118')
+    return p.was
+  }
+  for (const m of [1080, 600, 181]) assert.equal(shown(m), undefined, `${m}분 전`)
+  for (const m of [180, 179, 60, 0, -30]) assert.equal(shown(m), '114', `${m}분 전`)   // 늦어져 예정 시각이 지난 뒤도 알린다
+})
+await t('바뀜 알림: 일찍 바뀐 편은 3시간 안에 들어와도 주황이 안 되고, 다시 바뀌면 바로 앞 게이트를 알린다', () => {
+  let s = mergeGates([], [row('SL391', '114', '2026-12-25T08:00:00+09:00')], NOW)
+  const later = (hm) => at(`2026-12-25T${hm}:00+09:00`)
+  const next = (gate, when) => { s = mergeGates(s, [row('SL391', gate, '2026-12-25T08:00:00+09:00')], when); return toGatePayload(s, when)[0].was }
+  assert.equal(next('118', min(100)), undefined)              // 전날 오후 4시, 공항이 다시 짬
+  for (let i = min(110); i < later('05:00'); i += 600_000) next('118', i)
+  assert.equal(next('118', later('06:00')), undefined)
+  assert.equal(next('120', later('06:10')), '118')            // 114 가 아니라 바로 앞 게이트
+  assert.equal(next('120', later('07:50')), '118')            // 떠날 때까지 그대로
+})
+await t('바뀜 알림: 바뀐 시각을 모르는 옛 줄은 알리지 않고, 다음에 읽어도 오류가 없다', () => {
+  const old = [{ airport: 'ICN', flight: 'SL391', dest: 'BKK', std: at('2026-12-24T16:20:00+09:00') / 1000, gate: '118', was: '114', seenAt: NOW / 1000 }]
+  assert.equal(toGatePayload(old, NOW)[0].was, undefined)
+  const s = mergeGates(old, [row('SL391', '118')], min(10))
+  assert.deepEqual([s[0].was, toGatePayload(s, min(10))[0].was, JSON.parse(JSON.stringify(s))[0].wasAt], ['114', undefined, undefined])
+  assert.equal(toGatePayload(mergeGates(s, [row('SL391', '120')], min(20)), min(20))[0].was, '118')
+})
 await t('앱에 주는 모양: 기억용 칸은 빼고, 공항 목록은 15곳', () => {
   const s = mergeGates(mergeGates([], [row('SL391', '114')], NOW), [row('SL391', '118')], min(10))
   assert.deepEqual(Object.keys(toGatePayload(s, min(10))[0]), ['airport', 'flight', 'dest', 'std', 'gate', 'was', 'seenAt'])

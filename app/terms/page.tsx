@@ -63,6 +63,8 @@ function TermsEn() {
           basis for a flight decision. Always obtain your briefing through your operator or the official
           government channels. Cached data may be out of date; the app shows when it was last received. ATIS text is
           shown for reference only and is not for operational use. It may be delayed, incomplete or unavailable.
+          Departure gates come from the airports&apos; public flight lists and can change at any time. Always check
+          the airport screens.
         </p>
       </section>
       <section>
@@ -129,7 +131,8 @@ function TermsKo() {
           <b> 공식 브리핑이 아닙니다.</b> 비행 판단의 유일한 근거로 삼아서는 안 되며, 브리핑은 반드시
           소속 항공사나 정부 공식 채널을 통해 받으세요. 저장된 자료는 오래된 것일 수 있으며, 앱은
           마지막으로 받은 시각을 함께 표시합니다. ATIS 원문은 참고용이며 실제 운항에 사용할 수 없습니다.
-          늦거나 빠진 내용이 있을 수 있고, 제공이 중단될 수도 있습니다.
+          늦거나 빠진 내용이 있을 수 있고, 제공이 중단될 수도 있습니다. 출발 게이트는 공항이 공개한 운항 목록에서
+          가져오며 언제든 바뀔 수 있으니, 공항 안내 화면을 꼭 확인하세요.
         </p>
       </section>
       <section>

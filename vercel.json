@@ -4,6 +4,7 @@
     "app/api/atis/collect/route.ts": { "regions": ["iad1"] }
   },
   "crons": [
-    { "path": "/api/atis/collect", "schedule": "*/5 * * * *" }
+    { "path": "/api/atis/collect", "schedule": "*/5 * * * *" },
+    { "path": "/api/gates/collect", "schedule": "*/10 * * * *" }
   ]
 }

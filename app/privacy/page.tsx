@@ -78,9 +78,9 @@ function PrivacyEn() {
         <H>5. Third parties</H>
         <p className="mt-1">
           Vercel (server hosting), Supabase (database for Invite friends) and Apple (iCloud, App Store, notifications). Airport and weather information comes from public
-          sources (OurAirports, aviationweather.gov). ATIS text comes from our server (hosted on Vercel). It sends
-          every app the same list of all airports, so we do not learn which airports you look at. No advertising and
-          no analytics SDK.
+          sources (OurAirports, aviationweather.gov). ATIS text and departure gates come from our server (hosted on
+          Vercel). It sends every app the same full lists, so we do not learn which airports you look at or which
+          flight you are on. No advertising and no analytics SDK.
         </p>
       </section>
       <section>
@@ -143,8 +143,8 @@ function PrivacyKo() {
         <H>5. 제3자</H>
         <p className="mt-1">
           Vercel(서버 호스팅), Supabase(친구 초대 데이터베이스), Apple(iCloud·App Store·알림). 공항·기상 정보는 공개 데이터(OurAirports, aviationweather.gov)를
-          이용합니다. ATIS 원문은 저희 서버(Vercel)에서 받습니다. 모든 앱에 전체 공항 목록을 똑같이 보내므로, 어느
-          공항을 보는지 저희는 알 수 없습니다. 광고·분석 SDK는 없습니다.
+          이용합니다. ATIS 원문과 출발 게이트는 저희 서버(Vercel)에서 받습니다. 모든 앱에 전체 목록을 똑같이 보내므로,
+          어느 공항을 보는지, 어느 편을 타는지 저희는 알 수 없습니다. 광고·분석 SDK는 없습니다.
         </p>
       </section>
       <section>

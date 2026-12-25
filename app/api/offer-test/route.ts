@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getVerifiers } from '@/lib/app-auth'
 import { offerSigner, REFERRAL_OFFERS } from '@/lib/apple-offer'
 
-// ── 추천 보상 시험 (2026-12-22) — TestFlight에서 "1개월 무료"가 언제 시작되는지 보려고만 쓴다 ──
+// ── 추천 보상 시험 (2026-12-22) — TestFlight에서 추천 보상(무료 기간)이 언제 시작되는지 보려고만 쓴다 ──
 //
 // 실제 회원에게는 닫혀 있다:
 //  · OFFER_TEST_ENABLED=1 이 없으면 없는 주소(404)다. 시험이 끝나면 이 값을 지운다.

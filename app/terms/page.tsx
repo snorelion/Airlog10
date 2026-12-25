@@ -7,7 +7,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-12-22'
+const UPDATED = '2026-12-26'
 
 export default function TermsPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -70,14 +70,15 @@ function TermsEn() {
       <section>
         <H>5. Invite friends</H>
         <p className="mt-1">
-          Monthly and yearly subscribers can create an invite link. You earn one free month when a friend enters your ID
-          within 14 days of first getting AirLog10 and before paying for it, and then pays for the yearly plan within 12
-          months. You can earn up to 12 free months in any 12 months. Nothing is earned if your friend leaves without
-          paying, or gets a refund before you take the free month.
+          Monthly and yearly subscribers can create an invite link. You earn three free months when a friend enters your
+          ID within 14 days of first getting AirLog10 and before paying for it, and then pays for the yearly plan within
+          12 months. There is no limit on how many friends you can invite or how many free months you can earn. Nothing
+          is earned if your friend leaves without paying, or gets a refund before you take the free months.
         </p>
         <p className="mt-2">
-          Free months are given as an Apple subscription offer, one at a time, starting on your next billing date. Your
-          subscription then renews at its regular price until you cancel. Free months have no cash value and cannot be
+          Free months are given as an Apple subscription offer, three months at a time, starting on your next billing
+          date. If you have earned more, take the next three months in the app before the current ones end. Otherwise
+          your subscription renews at its regular price until you cancel. Free months have no cash value and cannot be
           transferred. You may not invite yourself. We may change or end the program at any time; free months you have
           already earned stay yours unless they were earned by abuse.
         </p>
@@ -139,13 +140,14 @@ function TermsKo() {
         <H>5. 친구 초대</H>
         <p className="mt-1">
           월간·연간 구독자는 초대 링크를 만들 수 있습니다. 친구가 AirLog10을 처음 받은 지 14일 이내, 결제하기 전에 추천
-          ID를 넣고 12개월 안에 연간 요금을 결제하면 1개월 무료를 한 번 드립니다. 12개월 동안 최대 12개월까지 받을 수
-          있습니다. 친구가 결제하지 않고 그만두거나, 무료 한 달을 받기 전에 환불하면 드리지 않습니다.
+          ID를 넣고 12개월 안에 연간 요금을 결제하면 3개월 무료를 한 번 드립니다. 초대할 수 있는 친구 수와 받을 수 있는
+          무료 개월 수에는 한도가 없습니다. 친구가 결제하지 않고 그만두거나, 무료 개월을 받기 전에 환불하면 드리지
+          않습니다.
         </p>
         <p className="mt-2">
-          무료 한 달은 Apple 구독 혜택으로 한 번에 하나씩, 다음 결제일부터 적용됩니다. 그 뒤에는 해지할 때까지 원래
-          요금으로 자동 갱신됩니다. 현금으로 바꾸거나 양도할 수 없으며, 자기 자신을 추천할 수 없습니다. 프로그램은
-          언제든 바뀌거나 끝날 수 있지만, 부정하게 얻은 경우가 아니라면 이미 받은 무료 한 달은 그대로 유지됩니다.
+          무료 개월은 Apple 구독 혜택으로 한 번에 3개월씩, 다음 결제일부터 적용됩니다. 보상이 더 있으면 지금 무료
+          기간이 끝나기 전에 앱에서 다음 3개월을 받아 주세요. 받지 않으면 해지할 때까지 원래 요금으로 자동 갱신됩니다. 현금으로 바꾸거나 양도할 수 없으며, 자기 자신을 추천할 수 없습니다. 프로그램은
+          언제든 바뀌거나 끝날 수 있지만, 부정하게 얻은 경우가 아니라면 이미 얻은 무료 개월은 그대로 유지됩니다.
         </p>
       </section>
       <section>

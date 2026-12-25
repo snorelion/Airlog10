@@ -1,7 +1,7 @@
-// ── 추천 프로그램 규칙 (2026-12-22 라이언님 확정) ──
+// ── 추천 프로그램 규칙 (2026-12-22 라이언님 확정, 12-26 보상 3개월·한도 없음) ──
 //
 //  · 친구: 연간 구독을 3개월 무료로 시작한다 (App Store 코드).
-//  · 추천인: 월간·연간 구독자. 친구가 **연간 요금을 처음 결제하면** 1개월 무료 하나. 12개월에 12번까지.
+//  · 추천인: 월간·연간 구독자. 친구가 **연간 요금을 처음 결제하면** 3개월 무료 하나. 몇 명이든 한도 없음.
 //  · 친구가 월간으로 결제하면 추천인에게는 계속 "Waiting"이다. 등록 후 12개월 안에 연간으로 바꿔 결제하면 인정.
 //  · 확정은 애플이 서명해 보낸 알림(웹훅)으로만 한다. 앱이 하는 말로는 확정되지 않는다.
 //  · 보상은 한 번에 하나만 예약한다 — 애플의 예약 칸이 하나뿐이라 두 번째가 첫 번째를 지운다 (12-22 시험).
@@ -16,11 +16,10 @@ import type {
   JWSRenewalInfoDecodedPayload as RenewalPayload,
   JWSTransactionDecodedPayload as TransactionPayload,
 } from '@apple/app-store-server-library'
-import { REFERRAL_OFFERS } from './apple-offer'
+import { ALL_REFERRAL_OFFERS, REFERRAL_OFFERS, REWARD_MONTHS } from './apple-offer'
 
 export type Env = 'prod' | 'sandbox'
 export const YEARLY = 'com.airlog10.app.yearly'
-export const REWARD_LIMIT = 12
 export const JOIN_DAYS = 14
 export const SITE = 'https://airlog10.vercel.app'
 
@@ -74,7 +73,7 @@ export type Next = {
 }
 
 const isOurs = (type: unknown, id: unknown) =>
-  Number(type) === 2 && typeof id === 'string' && Object.values(REFERRAL_OFFERS).includes(id)
+  Number(type) === 2 && typeof id === 'string' && ALL_REFERRAL_OFFERS.includes(id)
 
 export function readPeriod(env: Env, t: TransactionPayload): Period | null {
   if (!t.transactionId || !t.productId || !(t.productId in REFERRAL_OFFERS) || !t.purchaseDate || !t.expiresDate) return null
@@ -195,21 +194,25 @@ export class Referral {
   }
 
   /// 보상이 예약됐는지·시작됐는지·풀렸는지를 애플 서명으로 맞춘다. 앱이 물을 때와 웹훅이 올 때 모두 여기로 온다.
-  async applyReward(me: string, period: Period | null, next: Next | null) {
+  /// 방금 무료 기간이 시작됐고 받을 보상이 더 있으면 true → 웹훅이 "다음 것도 받으세요"를 알린다.
+  /// 받지 않고 이 기간이 끝나면 원래 요금이 나가기 때문이다.
+  async applyReward(me: string, period: Period | null, next: Next | null): Promise<boolean> {
+    let more = false
     const rows = await this.rows('referrer', me)
     const scheduled = () => rows.find((r) => r.status === 'scheduled')
     /// 서명을 내준 보상 가운데 가장 나중 것
     const signed = () => rows.filter((r) => r.status === 'confirmed' && r.signed_at)
       .sort((a, b) => Date.parse(b.signed_at!) - Date.parse(a.signed_at!))[0]
 
-    // 1) 무료 한 달이 시작됐다 → used
+    // 1) 무료 기간이 시작됐다 → used
     if (period?.ours && period.valid && !rows.some((r) => r.reward_key === period.key)) {
       const row = scheduled() ?? signed()
       if (row && period.from >= Date.parse(row.signed_at ?? row.scheduled_at!) - SKEW) {
-        await this.move(row, { status: 'used', reward_key: period.key, used_from: iso(period.from), used_until: iso(period.until) })
+        const started = await this.move(row, { status: 'used', reward_key: period.key, used_from: iso(period.from), used_until: iso(period.until) })
+        more = !!started && !next?.ours && rows.some((r) => r !== row && r.status === 'confirmed')
       }
     }
-    if (!next) return
+    if (!next) return more
 
     // 2) 다음 갱신에 예약돼 있다 → scheduled
     const booked = scheduled()
@@ -217,13 +220,13 @@ export class Referral {
       const startsAt = next.startsAt ?? period?.until ?? null
       if (booked) {
         if (startsAt && Date.parse(booked.starts_at ?? '') !== startsAt) await this.move(booked, { starts_at: iso(startsAt) })
-        return
+        return more
       }
       const row = signed()
       if (row && next.signedAt >= Date.parse(row.signed_at!) - SKEW) {
         await this.move(row, { status: 'scheduled', scheduled_at: iso(this.now), starts_at: startsAt ? iso(startsAt) : null })
       }
-      return
+      return more
     }
 
     // 3) 예약이 사라졌다 → 다시 받을 수 있게. 갱신이 처리되는 중이거나 결제 재시도 중이면 기다린다.
@@ -233,9 +236,10 @@ export class Referral {
         await this.move(booked, { status: 'confirmed', signed_at: null, scheduled_at: null, starts_at: null })
       }
     }
+    return more
   }
 
-  /// "1개월 무료 받기" — 서명해도 되는지 보고 어떤 상품인지 돌려준다.
+  /// "3개월 무료 받기" — 서명해도 되는지 보고 어떤 상품인지 돌려준다.
   async claim(me: string, period: Period | null, next: Next | null): Promise<string> {
     if (!period || !period.valid) throw new Refused('not_subscribed')
     await this.applyReward(me, period, next)
@@ -323,20 +327,8 @@ export class Referral {
     }
     // 여기부터 연간 첫 결제. 등록하기 전의 결제는 세지 않는다.
     if (!(p.price > 0) || p.from < Date.parse(row.registered_at)) return null
-    const full = this.recent(await this.rows('referrer', row.referrer)) >= REWARD_LIMIT
-    const paid = { paid_key: p.key, free_until: null }
-    if (full) {
-      await this.move(row, { ...paid, status: 'canceled', cancel_reason: 'limit' })
-      return null
-    }
-    const won = await this.move(row, { ...paid, status: 'confirmed', cancel_reason: null, confirmed_at: iso(this.now) })
+    const won = await this.move(row, { paid_key: p.key, free_until: null, status: 'confirmed', cancel_reason: null, confirmed_at: iso(this.now) })
     return won ? row.referrer : null
-  }
-
-  /// 최근 12개월에 확정된 보상 수
-  private recent(rows: Row[]): number {
-    const since = monthsLater(this.now, -12)
-    return rows.filter((r) => ['confirmed', 'scheduled', 'used'].includes(r.status) && Date.parse(r.confirmed_at ?? '') > since).length
   }
 
   /// 알림을 켠 추천인의 폰 주소
@@ -356,12 +348,16 @@ export class Referral {
     const [{ open, friendCode }, member, rows, joined] = await Promise.all([
       this.settings(), this.member(me), this.rows('referrer', me), this.rows('friend', me),
     ])
+    const since = monthsLater(this.now, -12)
+    const recent = rows.filter((r) => ['confirmed', 'scheduled', 'used'].includes(r.status) && Date.parse(r.confirmed_at ?? '') > since).length
     const current = rows.find((r) => r.status === 'used' && Date.parse(r.used_until ?? '') > this.now)
     return {
       open,
       link: member && { code: member.code, url: `${SITE}/r/${member.code}`, notify: member.notify },
-      limit: REWARD_LIMIT,
-      rewards: this.recent(rows),
+      rewardMonths: REWARD_MONTHS,
+      // 3.3~3.4.1 앱은 이 둘이 없으면 답을 못 읽는다. "3 of 12 in the last 12 months"로 보인다 — 한도는 이제 없으므로 넘지 않게만 준다.
+      limit: Math.max(12, recent),
+      rewards: recent,
       ready: rows.filter((r) => r.status === 'confirmed').length,
       scheduledFor: sameShape(rows.find((r) => r.status === 'scheduled')?.starts_at),
       scheduled: rows.some((r) => r.status === 'scheduled'),

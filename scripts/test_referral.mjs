@@ -270,7 +270,7 @@ await t('환불: 받기 전이면 취소, 환불이 뒤집히면 되살아난다
   await news(who, 'REFUND_REVERSED', s)
   assert.equal((await look()).ready, 1)
   const mine = sub(); await call(lion, 'claim', {}, mine)
-  mine.r = { ...mine.r, offerType: 2, offerIdentifier: 'referral_1m_yearly', renewalPrice: 0 }
+  mine.r = { ...mine.r, offerType: 2, offerIdentifier: 'referral_3m_yearly', renewalPrice: 0 }
   await news(lion, 'OFFER_REDEEMED', mine)
   await news(who, 'REFUND', refund)
   assert.equal((await look(mine)).friends[0].status, 'scheduled')
@@ -279,11 +279,11 @@ await t('받기: 자기 상품의 오퍼로 서명 → 예약 → 시작되면 U
   const code = await link(); await paidFriend(code); await paidFriend(code)
   const mine = sub({ product: M, price: 2990, days: 30 })
   const [st, c] = await call(lion, 'claim', {}, mine)
-  assert.equal(st, 200); assert.deepEqual([c.productId, c.offerId], [M, 'referral_1m_monthly'])
+  assert.equal(st, 200); assert.deepEqual([c.productId, c.offerId], [M, 'referral_3m_monthly'])
   assert.equal(JSON.parse(Buffer.from(c.jws.split('.')[1], 'base64url')).transactionId, 'lion')
   assert.deepEqual([(await look(mine)).ready, (await look(mine)).scheduled], [2, false], '서명만으로는 예약이 아니다')
 
-  const booked = { t: mine.t, r: { ...mine.r, offerType: 2, offerIdentifier: 'referral_1m_monthly', renewalPrice: 0 } }
+  const booked = { t: mine.t, r: { ...mine.r, offerType: 2, offerIdentifier: 'referral_3m_monthly', renewalPrice: 0 } }
   let v = await look(booked)
   assert.deepEqual([v.ready, v.scheduled, v.scheduledFor], [1, true, new Date(mine.t.expiresDate).toISOString()])
   assert.deepEqual(v.friends.map((f) => f.status), ['confirmed', 'scheduled'], '먼저 온 친구의 보상부터')
@@ -291,28 +291,28 @@ await t('받기: 자기 상품의 오퍼로 서명 → 예약 → 시작되면 U
   assert.deepEqual(await call(lion, 'claim', {}, mine), [409, { error: 'scheduled' }])
 
   clock = mine.t.expiresDate + 1000
-  const free = sub({ product: M, price: 0, days: 30, from: mine.t.expiresDate, offer: 'referral_1m_monthly' })
+  const free = sub({ product: M, price: 0, days: 30, from: mine.t.expiresDate, offer: 'referral_3m_monthly' })
   await news(lion, 'DID_RENEW', free); await news(lion, 'DID_RENEW', free)
   v = await look(free)
   assert.deepEqual([v.ready, v.scheduled, v.freeUntil], [1, false, new Date(free.t.expiresDate).toISOString()])
   assert.deepEqual(v.friends.map((f) => f.status), ['confirmed', 'used'])
 
-  // 무료 한 달 중에 두 번째를 받는다 → 그다음 달에 이어 붙는다
+  // 무료 기간 중에 두 번째를 받는다 → 끝나는 날에 이어 붙는다
   assert.equal((await call(lion, 'claim', {}, free))[0], 200)
-  const again = { t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_1m_monthly', renewalPrice: 0, signedDate: clock } }
+  const again = { t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_3m_monthly', renewalPrice: 0, signedDate: clock } }
   v = await look(again)
   assert.deepEqual([v.ready, v.scheduled, v.friends[1].status], [0, true, 'used'])
   clock = free.t.expiresDate + 1000
-  await look(sub({ product: M, price: 0, days: 30, from: free.t.expiresDate, offer: 'referral_1m_monthly' }))
+  await look(sub({ product: M, price: 0, days: 30, from: free.t.expiresDate, offer: 'referral_3m_monthly' }))
   assert.deepEqual((await look()).friends.map((f) => f.status), ['used', 'used'])
 })
-await t('무료 한 달 동안 애플이 같은 오퍼 이름을 계속 보여 줘도 다음 보상을 쓰지 않는다', async () => {
+await t('무료 기간 동안 애플이 같은 오퍼 이름을 계속 보여 줘도 다음 보상을 쓰지 않는다', async () => {
   const code = await link(); await paidFriend(code); await paidFriend(code)
   await call(lion, 'claim', {}, sub())
-  const free = sub({ price: 0, days: 30, from: clock + 1000, offer: 'referral_1m_yearly' })
+  const free = sub({ price: 0, days: 30, from: clock + 1000, offer: 'referral_3m_yearly' })
   await look(free)
-  await look({ t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_1m_yearly', renewalPrice: 24990 } })
-  await look({ t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_1m_yearly', renewalPrice: 0 } })
+  await look({ t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_3m_yearly', renewalPrice: 24990 } })
+  await look({ t: free.t, r: { ...free.r, offerType: 2, offerIdentifier: 'referral_3m_yearly', renewalPrice: 0 } })
   assert.deepEqual((await look()).friends.map((f) => f.status), ['confirmed', 'used'])
 })
 await t('창만 닫으면 보상은 그대로, 다시 받을 수 있다', async () => {
@@ -322,7 +322,7 @@ await t('창만 닫으면 보상은 그대로, 다시 받을 수 있다', async 
 })
 await t('예약이 풀리면(요금제 변경·해지 후 만료) 보상이 돌아온다. 옛 소식으로는 풀리지 않는다', async () => {
   const code = await link(); await paidFriend(code)
-  const mine = sub({ days: 20 }), on = { offerType: 2, offerIdentifier: 'referral_1m_yearly', renewalPrice: 0 }
+  const mine = sub({ days: 20 }), on = { offerType: 2, offerIdentifier: 'referral_3m_yearly', renewalPrice: 0 }
   await call(lion, 'claim', {}, mine)
   const book = () => look({ t: mine.t, r: { ...mine.r, ...on, signedDate: clock } })
   assert.equal((await book()).scheduled, true)
@@ -340,23 +340,32 @@ await t('예약이 풀리면(요금제 변경·해지 후 만료) 보상이 돌�
   assert.equal(T.referrals[0].status, 'confirmed')
   // 구독이 끝난 뒤에도 받을 수 있고, 바로 시작된다
   assert.equal((await call(lion, 'claim', {}, { t: mine.t, r: { ...mine.r, autoRenewStatus: 0 } }))[0], 200)
-  assert.ok((await look(sub({ price: 0, days: 30, from: clock + 500, offer: 'referral_1m_yearly' }))).freeUntil)
+  assert.ok((await look(sub({ price: 0, days: 30, from: clock + 500, offer: 'referral_3m_yearly' }))).freeUntil)
 })
 await t('다음 달에 요금제를 바꾸기로 한 회원은 바뀔 상품의 오퍼를 받는다', async () => {
   const code = await link(); await paidFriend(code)
   const s = sub(); s.r.autoRenewProductId = M
-  assert.equal((await call(lion, 'claim', {}, s))[1].offerId, 'referral_1m_monthly')
+  assert.equal((await call(lion, 'claim', {}, s))[1].offerId, 'referral_3m_monthly')
 })
-await t('12개월에 12번까지. 13번째는 보상 없음, 1년이 지나면 다시', async () => {
+await t('한도 없음: 30명이면 보상도 30번. 옛 앱(3.3~3.4.1)이 읽는 칸도 그대로 있다', async () => {
   const code = await link()
-  for (let i = 0; i < 13; i++) await paidFriend(code)
+  for (let i = 0; i < 30; i++) await paidFriend(code)
   let v = await look()
-  assert.deepEqual([v.ready, v.rewards, v.limit], [12, 12, 12])
-  assert.deepEqual(v.friends[0], { no: 13, status: 'canceled', date: null, limit: true })
+  assert.deepEqual([v.ready, v.rewardMonths], [30, 3])
+  assert.ok(v.friends.every((f) => f.status === 'confirmed' && f.limit === false))
+  assert.deepEqual([v.rewards, v.limit], [30, 30])
   clock = Date.UTC(2028, 0, 11)
   await paidFriend(code)
   v = await look()
-  assert.deepEqual([v.ready, v.rewards], [13, 1])
+  assert.deepEqual([v.ready, v.rewards, v.limit], [31, 1, 12], '1년이 지난 보상도 그대로 남아 있다')
+})
+await t('예전 1개월 오퍼로 예약했거나 쓰던 사람도 그대로 이어진다', async () => {
+  const code = await link(); await paidFriend(code); await paidFriend(code)
+  const mine = sub({ days: 20 }); await call(lion, 'claim', {}, mine)
+  assert.equal((await look({ t: mine.t, r: { ...mine.r, offerType: 2, offerIdentifier: 'referral_1m_yearly', renewalPrice: 0 } })).scheduled, true)
+  clock = mine.t.expiresDate + 1000
+  const v = await look(sub({ price: 0, days: 30, from: mine.t.expiresDate, offer: 'referral_1m_yearly' }))
+  assert.deepEqual([v.friends.map((f) => f.status), v.ready], [['confirmed', 'used'], 1])
 })
 await t('스위치를 끄면 새 링크·새 등록은 멈추고, 확정된 보상은 받을 수 있다', async () => {
   const code = await link(); await paidFriend(code)
@@ -432,5 +441,31 @@ await t('알림: 켠 사람의 폰에만. 사라진 폰은 지우고, 키가 없
   assert.equal(seen[0][0].authorization, seen[1][0].authorization, '같은 표를 다시 쓴다')
   await quiet(async () => assert.equal(await sendPush('ok', push, 'http://127.0.0.1:1'), 'failed'))
   for (const k of ['APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_KEY']) delete process.env[k]
+})
+await t('푸시 문구: 확정되면 한 번, 무료가 시작됐는데 더 남았으면 다음 것을 받으라고 한 번', async () => {
+  Object.assign(process.env, { APNS_KEY_ID: 'P', APNS_TEAM_ID: 'TEAM', APNS_KEY: pem })
+  const seen = [], real = http2.connect
+  const server = http2.createServer().on('stream', (s) => { let b = ''; s.on('data', (d) => { b += d }).on('end', () => { seen.push(JSON.parse(b).aps.alert); s.respond({ ':status': 200 }); s.end() }) })
+  await new Promise((d) => server.listen(0, '127.0.0.1', d))
+  http2.connect = () => real(`http://127.0.0.1:${server.address().port}`)
+  const titles = () => seen.splice(0).map((a) => a.title)
+  try {
+    const code = await link(); await call(lion, 'notify', { on: true, token: 'ab'.repeat(32) })
+    await paidFriend(code); await paidFriend(code)
+    assert.deepEqual(titles(), ['3 months free are ready', '3 months free are ready'])
+    let mine = sub({ days: 30 })
+    for (const more of [['3 more months free are ready'], []]) {   // 첫 번째가 시작될 땐 하나 남았고, 두 번째가 시작될 땐 없다
+      assert.equal((await call(lion, 'claim', {}, mine))[0], 200)
+      await news(lion, 'OFFER_REDEEMED', { t: mine.t, r: { ...mine.r, offerType: 2, offerIdentifier: 'referral_3m_yearly', renewalPrice: 0 } })
+      assert.deepEqual(titles(), [])
+      clock = mine.t.expiresDate + 1000
+      mine = sub({ price: 0, days: 90, from: mine.t.expiresDate, offer: 'referral_3m_yearly' })
+      await news(lion, 'DID_RENEW', mine); await news(lion, 'DID_RENEW', mine)
+      assert.deepEqual(titles(), more)
+    }
+  } finally {
+    http2.connect = real; server.close()
+    for (const k of ['APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_KEY']) delete process.env[k]
+  }
 })
 console.log(`✅ ${n}개 통과`)

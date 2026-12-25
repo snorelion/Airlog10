@@ -12,7 +12,7 @@ export const metadata = { title: 'Privacy Policy · AirLog10' }
 // 문의처 — 애플은 개인정보처리방침에 실제 연락 수단을 요구한다.
 // (Namecheap 포워딩: support_air → snorelion@gmail.com)
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-12-22'
+const UPDATED = '2026-12-26'
 
 export default function PrivacyPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -63,14 +63,14 @@ function PrivacyEn() {
         <p className="mt-1">
           If you create an invite link or enter a friend&rsquo;s ID, our server keeps: a one-way code made from the
           number the App Store gives your copy of AirLog10; your random link ID; the status and dates of each
-          invitation, including when a free period ends; one-way codes for the payment and the free month, so each
+          invitation, including when a free period ends; one-way codes for the payment and the free months, so each
           counts only once; and your device&rsquo;s notification address if you turn on reward notifications. We do not
           store names, email addresses, prices or payment details.
         </p>
         <p className="mt-2">
           Apple tells our server when an AirLog10 subscription starts, renews, ends or is refunded. We use this only to
           update invitations and keep nothing about anyone who does not use Invite friends. The person who invited you
-          can see the date your free period ends and whether they earned a free month. They never see your name or
+          can see the date your free period ends and whether they earned free months. They never see your name or
           payment details. You can delete this record in the app: More › Invite friends, or Settings › Subscription.
         </p>
       </section>
@@ -128,13 +128,13 @@ function PrivacyKo() {
         <H>4. 친구 초대</H>
         <p className="mt-1">
           초대 링크를 만들거나 친구의 추천 ID를 넣으면 서버에 다음을 보관합니다. App Store가 본인의 AirLog10에 준 번호를
-          되돌릴 수 없게 바꾼 값, 무작위 링크 ID, 초대별 상태와 날짜(무료 기간이 끝나는 날 포함), 결제와 무료 한 달을 한
+          되돌릴 수 없게 바꾼 값, 무작위 링크 ID, 초대별 상태와 날짜(무료 기간이 끝나는 날 포함), 결제와 무료 개월을 한
           번씩만 세기 위한 되돌릴 수 없는 값, 보상 알림을 켠 경우 기기의 알림 주소입니다. 이름·이메일·금액·결제 정보는
           저장하지 않습니다.
         </p>
         <p className="mt-2">
           AirLog10 구독이 시작·갱신·종료·환불되면 Apple이 저희 서버에 알려 줍니다. 초대 상태를 바꾸는 데만 쓰며, 친구
-          초대를 쓰지 않는 분에 대해서는 아무것도 보관하지 않습니다. 초대한 사람은 무료 기간이 끝나는 날과 무료 한 달을
+          초대를 쓰지 않는 분에 대해서는 아무것도 보관하지 않습니다. 초대한 사람은 무료 기간이 끝나는 날과 무료 개월을
           받았는지만 볼 수 있고, 이름이나 결제 정보는 볼 수 없습니다. 이 기록은 앱의 More › Invite friends 또는 Settings ›
           Subscription에서 지울 수 있습니다.
         </p>

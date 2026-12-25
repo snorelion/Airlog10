@@ -55,7 +55,7 @@ const box = getVerifiers().sandbox
 let app = { appTransactionId: '704000000000001' }
 box.verifyAndDecodeAppTransaction = async () => app
 await t('월간·연간: 애플 문서의 모양대로, 그 계정에 묶어 서명한다', async () => {
-  for (const [productId, offerId] of [['com.airlog10.app.monthly', 'referral_1m_monthly'], ['com.airlog10.app.yearly', 'referral_1m_yearly']]) {
+  for (const [productId, offerId] of [['com.airlog10.app.monthly', 'referral_3m_monthly'], ['com.airlog10.app.yearly', 'referral_3m_yearly']]) {
     const [status, body] = await call(H, { productId })
     assert.equal(status, 200); assert.equal(body.offerId, offerId)
     const [h, b] = read(body.jws)

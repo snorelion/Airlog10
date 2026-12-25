@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { sendPush } from '@/lib/apns'
+import { REWARD_MONTHS } from '@/lib/apple-offer'
 import { memberId, readNext, readPeriod, Referral } from '@/lib/referral'
 import { verified } from '@/lib/referral-apple'
 import { getVerifiers } from '@/lib/app-auth'
@@ -40,8 +41,10 @@ export async function POST(req: NextRequest) {
     const me = memberId(env, appTransactionId)
     // 이 사람이 누군가의 친구일 수도, 추천인일 수도 있다
     const winner = await referral.friendNews(me, type, period)
-    await referral.applyReward(me, period, renewal && readNext(renewal))
-    if (winner) await tell(referral, winner)
+    const more = await referral.applyReward(me, period, renewal && readNext(renewal))
+    if (winner) await tell(referral, winner, `${REWARD_MONTHS} months free are ready`, 'Thanks for inviting a friend. Tap to get them.')
+    // 무료 기간이 시작됐고 보상이 더 남았다 — 끝나기 전에 받아야 요금 없이 이어진다
+    if (more) await tell(referral, me, `${REWARD_MONTHS} more months free are ready`, 'Get them before your current free months end.')
     return answer({ ok: true })
   } catch (err) {
     console.error(`[appstore] ${type}:`, err instanceof Error ? `${err.name}: ${err.message}` : 'unknown')
@@ -49,15 +52,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/// 추천인에게 "1개월 무료가 준비됐어요". 실패해도 보상은 앱에 그대로 있다.
-async function tell(referral: Referral, referrer: string) {
+/// 추천인에게 "3개월 무료가 준비됐어요". 실패해도 보상은 앱에 그대로 있다.
+async function tell(referral: Referral, referrer: string, title: string, body: string) {
   try {
     for (const token of await referral.tokens(referrer)) {
-      const result = await sendPush(token, {
-        title: '1 month free is ready',
-        body: 'Thanks for inviting a friend. Tap to get it.',
-        link: 'airlog10://invite',
-      })
+      const result = await sendPush(token, { title, body, link: 'airlog10://invite' })
       if (result === 'gone') await referral.dropToken(token)
     }
   } catch (err) {

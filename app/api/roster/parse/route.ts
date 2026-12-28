@@ -341,7 +341,9 @@ export async function POST(req: NextRequest) {
     // 해 넘김 로스터(12월→1월): 컬럼 월이 시작 월보다 작으면 종료 연도 사용
     const colYear = parseInt(mm, 10) < parseInt(period[2], 10) ? period[6] : year
     const date = `${colYear}-${mm}-${dd}`
-    const toks = colToks[ci].sort().map((s) => s.split('|')[2])
+    // 비행이 끝난 편은 시각 앞에 실제 시각(Actual) 표시 A가 붙는다(A21:38). 떼고 읽어야 지난 편도 구간·시각이
+    // 잡힌다 — 안 떼면 편명만 남아 bare로 빠지고, 지난 비행만 든 파일은 0편이 된다 (2026-12-28 회원 문의)
+    const toks = colToks[ci].sort().map((s) => s.split('|')[2].replace(/^A(?=\d{2}:\d{2}$)/, ''))
     // 듀티: 컬럼 맨 위 시각 = 리포트, 맨 아래 시각 = 듀티 종료 (비행 블록 밖)
     let reportTime = toks.length && TIME.test(toks[0]) ? toks[0] : null
     let dutyEndTime = toks.length && TIME.test(toks[toks.length - 1]) ? toks[toks.length - 1] : null

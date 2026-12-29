@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { GATE_SOURCES, mergeGates, readGates, toGatePayload, type GateSource, type StoredGate } from '@/lib/gates'
+import {
+  GATE_SOURCES, isDue, mergeGates, readGates, readTaiwan, toGatePayload, type GateSource, type StoredGate,
+} from '@/lib/gates'
 import { createAdminClient } from '@/lib/supabase-admin'
 
 // 10분마다 Vercel Cron이 부른다 (vercel.json). 공항의 출발편 목록을 받아 gate_feeds 에 채운다.
-// 켜고 끄기: gate_feeds.enabled. 한 곳이 실패해도 다른 곳은 그대로 받는다.
-// 열쇠(DATA_GO_KR_KEY)는 Vercel에만 둔다. 앱에도 로그에도 남기지 않는다.
+// 켜고 끄기: gate_feeds.enabled. 한 곳이 실패하거나 열쇠가 없어도 다른 곳은 그대로 받는다. 대만(tdx)만 30분마다.
+// 열쇠(DATA_GO_KR_KEY · TDX_CLIENT_ID · TDX_CLIENT_SECRET)는 Vercel에만 둔다. 앱에도 로그에도 남기지 않는다.
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
@@ -16,28 +18,37 @@ export async function GET(req: NextRequest) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
-  const key = process.env.DATA_GO_KR_KEY?.trim()
-  if (!key) return NextResponse.json({ skipped: 'no key' })
+  const korea = process.env.DATA_GO_KR_KEY?.trim()
+  const tdxId = process.env.TDX_CLIENT_ID?.trim()
+  const tdxSecret = process.env.TDX_CLIENT_SECRET?.trim()
 
   const db = createAdminClient({ noStore: true })
-  const feeds = await db.from('gate_feeds').select('source,flights').eq('enabled', true)
+  const feeds = await db.from('gate_feeds').select('source,flights,last_ok_at').eq('enabled', true)
   if (feeds.error) {
     console.error(`[gates] read: ${feeds.error.message}`)
     return NextResponse.json({ error: 'unavailable' }, { status: 503 })
   }
 
   const stopAt = Date.now() + READ_WITHIN_MS
-  const get = async (url: string) => {
+  const get = async (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) => {
     const left = Math.min(ANSWER_WITHIN_MS, stopAt - Date.now())
     if (left <= 0) throw new DOMException('', 'TimeoutError')
-    const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(left) })
+    const r = await fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(left) })
     return { status: r.status, body: await r.text() }
   }
 
-  const on = feeds.data.filter((f) => GATE_SOURCES.includes(f.source as GateSource))
+  const read = (source: GateSource, now: number) => {
+    if (source === 'tdx') return tdxId && tdxSecret ? readTaiwan(tdxId, tdxSecret, get, now) : null
+    return korea ? readGates(source, korea, get, now) : null
+  }
+
+  const on = feeds.data.filter(
+    (f) => GATE_SOURCES.includes(f.source as GateSource) && isDue(f.source as GateSource, f.last_ok_at, Date.now())
+  )
   const reports = await Promise.all(on.map(async (f) => {
     const now = Date.now()
-    const got = await readGates(f.source as GateSource, key, get, now)
+    const got = await read(f.source as GateSource, now)
+    if (!got) return { source: f.source, error: null, skipped: 'no key' }
     const flights = got.rows.length ? mergeGates((f.flights ?? []) as StoredGate[], got.rows, now) : null
     const saved = await db
       .from('gate_feeds')

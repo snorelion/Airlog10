@@ -1,6 +1,9 @@
 // lib/gates.ts 시험.  ~/.local/node/bin/node scripts/test_gates.mjs
 import assert from 'node:assert/strict'
-import { GATE_AIRPORTS, gateText, kstDay, kstTime, mergeGates, queries, readGates, readItem, readPage, toGatePayload } from '../lib/gates.ts'
+import {
+  GATE_AIRPORTS, gateText, isDue, kstDay, kstTime, mergeGates, queries, readGates, readItem, readPage, readTaiwan, readTaiwanItem,
+  taipeiTime, toGatePayload,
+} from '../lib/gates.ts'
 
 const at = (s) => Date.parse(s)
 const NOW = at('2026-12-24T14:20:00+09:00')
@@ -164,9 +167,86 @@ await t('바뀜 알림: 바뀐 시각을 모르는 옛 줄은 알리지 않고, 
   assert.deepEqual([s[0].was, toGatePayload(s, min(10))[0].was, JSON.parse(JSON.stringify(s))[0].wasAt], ['114', undefined, undefined])
   assert.equal(toGatePayload(mergeGates(s, [row('SL391', '120')], min(20)), min(20))[0].was, '118')
 })
-await t('앱에 주는 모양: 기억용 칸은 빼고, 공항 목록은 15곳', () => {
+await t('앱에 주는 모양: 기억용 칸은 빼고, 공항 목록은 한국 15곳 + 대만 8곳, 겹치지 않는다', () => {
   const s = mergeGates(mergeGates([], [row('SL391', '114')], NOW), [row('SL391', '118')], min(10))
   assert.deepEqual(Object.keys(toGatePayload(s, min(10))[0]), ['airport', 'flight', 'dest', 'std', 'gate', 'was', 'seenAt'])
-  assert.equal(new Set(Object.values(GATE_AIRPORTS).flat()).size, 15)
+  assert.deepEqual([GATE_AIRPORTS.icn.length + GATE_AIRPORTS.kac.length, GATE_AIRPORTS.tdx.length], [15, 8])
+  assert.equal(new Set(Object.values(GATE_AIRPORTS).flat()).size, 23)
+})
+
+// ── 대만 (TDX) — 2026-12-29 실제 답의 모양 그대로 ──
+const tw = (AirlineID, FlightNumber, hm, Gate, more = {}) => ({
+  FlightDate: '2026-12-24', FlightNumber, AirlineID, DepartureAirportID: 'TPE', ArrivalAirportID: 'DMK',
+  ScheduleDepartureTime: `2026-12-24T${hm}`, DepartureRemark: '準時ON TIME', Gate, IsCargo: false, UpdateTime: '2026-12-24T13:19:49+08:00', ...more,
+})
+const PASS = { status: 200, body: JSON.stringify({ access_token: 'TOKEN', expires_in: 86400, token_type: 'Bearer' }) }
+const server = (list, seen = []) => async (url, init) => {
+  seen.push([url, init])
+  return url.includes('/token') ? PASS : typeof list === 'function' ? list() : { status: 200, body: JSON.stringify(list) }
+}
+
+await t('대만 시각: 우리보다 한 시간 늦다. 초·시차가 붙어 와도, 이상하면 null', () => {
+  assert.equal(iso(taipeiTime('2026-12-24T21:20')), '2026-12-24T13:20')
+  assert.equal(iso(taipeiTime('2026-12-24T21:20:00')), '2026-12-24T13:20')
+  assert.equal(iso(taipeiTime('2026-12-24T21:20:00+08:00')), '2026-12-24T13:20')
+  assert.equal(iso(taipeiTime('2026-12-25T00:30')), '2026-12-24T16:30')
+  for (const x of ['', null, '21:20', '2026-13-24T21:20', '2026-12-24']) assert.equal(taipeiTime(x), null, String(x))
+})
+await t('대만 한 줄: 앞 빈칸·버스 게이트(B1R)·빈 게이트·결항·게이트 없는 공항', () => {
+  assert.deepEqual(readTaiwanItem(tw('SL', '395', '21:20', 'B1R')), { airport: 'TPE', flight: 'SL395', dest: 'DMK', std: at('2026-12-24T21:20:00+08:00'), gate: 'B1R' })
+  for (const [a, b] of [[' A1', 'A1'], ['   ', ''], ['', ''], [undefined, ''], ['08', '8'], ['D14R', 'D14R'], ['C10', 'C10']])
+    assert.equal(readTaiwanItem(tw('SL', '395', '21:20', a)).gate, b, String(a))
+  assert.equal(readTaiwanItem(tw('DA', '7009', '18:00', '4', { DepartureAirportID: 'KHH', DepartureRemark: '取消' })).gate, '')
+  assert.equal(readTaiwanItem(tw('BR', '1', '18:00', 'C5', { DepartureRemark: '取消CANCELLED' })).gate, '')
+  assert.equal(readTaiwanItem(tw('AE', '7932', '20:30', '', { DepartureAirportID: 'HUN' })), 'skip')
+  assert.equal(readTaiwanItem(tw('EP', '064', '20:30', 'B5')).flight, 'EP064')
+  assert.equal(readTaiwanItem(tw('CI', '5927D', '20:30', '')).flight, 'CI5927D')
+  assert.equal(readTaiwanItem(tw('CV', '9363', '23:30', '', { ArrivalAirportID: '' })).dest, '')
+  assert.equal(readTaiwanItem(tw('', '395', '21:20', 'B1R')), null)
+  assert.equal(readTaiwanItem(tw('SL', '395', '', 'B1R')), null)
+})
+await t('대만 받기: 표를 먼저 받고, 두 시간 전 ~ 열 시간 뒤만 한 번 묻는다', async () => {
+  const seen = []
+  const got = await readTaiwan('my-id', 'my-secret', server([tw('SL', '395', '21:20', 'B1R'), tw('AE', '1', '20:30', '', { DepartureAirportID: 'HUN' }), {}], seen), NOW)
+  assert.deepEqual([got.error, got.calls, got.total, got.rows.length, got.dropped], [null, 1, 3, 1, 1])
+  assert.equal(seen.length, 2)
+  assert.equal(seen[0][1].method, 'POST')
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(seen[0][1].body)), { grant_type: 'client_credentials', client_id: 'my-id', client_secret: 'my-secret' })
+  assert.ok(!seen[0][0].includes('my-') && !seen[1][0].includes('my-') && !seen[1][0].includes('TOKEN'))   // 주소엔 열쇠가 없다
+  assert.equal(seen[1][1].headers.authorization, 'Bearer TOKEN')
+  const q = new URL(seen[1][0]).searchParams                                    // NOW = 대만 13:20
+  assert.equal(q.get('$filter'), 'ScheduleDepartureTime ge 2026-12-24T11:20:00+08:00 and ScheduleDepartureTime le 2026-12-24T23:20:00+08:00')
+  assert.ok(q.get('$select').includes('Gate'))
+})
+await t('대만 받기: 열쇠가 틀림 · 한도 초과 · 웹페이지 · 끊김 · 빈 목록 — 오류만 남기고 열쇠는 안 남긴다', async () => {
+  const run = (get) => readTaiwan('my-id', 'my-secret', get, NOW)
+  const bad = await run(async () => ({ status: 401, body: '{"error":"unauthorized_client","error_description":"Invalid client secret"}' }))
+  assert.deepEqual([bad.error, bad.calls], ['token HTTP 401 unauthorized_client', 0])
+  assert.equal((await run(async () => ({ status: 200, body: '{}' }))).error, 'token missing')
+  assert.equal((await run(server(() => ({ status: 429, body: '{"message":"API rate limit exceeded"}' })))).error, 'list HTTP 429 API rate limit exceeded')
+  assert.match((await run(server(() => ({ status: 200, body: '<html>' })))).error, /^list HTTP 200 <html>/)
+  assert.equal((await run(server({ message: 'x' }))).error, 'list is not a list')
+  assert.equal((await run(server([]))).error, 'no readable rows')
+  assert.equal((await run(server([{ flight: 'SL395' }]))).error, 'no readable rows')
+  const cut = await run(async (u, i) => { throw new TypeError(`fetch failed ${u} ${i.body}`) })
+  assert.deepEqual([cut.error, JSON.stringify(cut).includes('my-secret')], ['token TypeError', false])
+})
+await t('대만은 30분마다, 실패하면 10분 뒤 다시. 한국은 늘 10분마다', () => {
+  const ago = (m) => new Date(NOW - m * 60_000).toISOString()
+  assert.deepEqual([0, 10, 20, 29.9, 30, 60].map((m) => isDue('tdx', ago(m), NOW)), [false, false, false, true, true, true])
+  assert.equal(isDue('tdx', null, NOW), true)
+  assert.equal(isDue('icn', ago(0), NOW) && isDue('kac', ago(0), NOW), true)
+  // 하루를 10분마다 돌려 본다 → 48번
+  let last = null, n = 0
+  for (let m = 0; m < 1440; m += 10) if (isDue('tdx', last, min(m))) { n++; last = new Date(min(m)).toISOString() }
+  assert.equal(n, 48)
+  // 무료 한 달 3점: 부른 횟수 1,500번 = 1점, 받은 양 150MB = 1점 (2026-12-29: 하루 1,090편, 한 편 316바이트)
+  const calls = n * 31, bytes = calls * ((1090 / 24) * 12) * 316
+  assert.ok(calls / 1500 + bytes / 150e6 < 3)
+})
+await t('대만: 합치기·바뀜 알림이 한국과 똑같이 된다', () => {
+  const r = (gate) => [readTaiwanItem(tw('SL', '395', '16:00', gate))]           // 대만 16:00 = 한국 17:00, NOW 에서 2시간 40분 뒤
+  const s = mergeGates(mergeGates([], r('B1R'), NOW), r(' A3'), min(30))
+  assert.deepEqual([toGatePayload(s, min(30))[0].gate, toGatePayload(s, min(30))[0].was], ['A3', 'B1R'])
 })
 console.log(`모두 통과 ${n}`)

@@ -6,20 +6,28 @@
 //  · kac 한국공항공사 15158625 flight-status/info — 하루 5,000번까지(개발계정)
 //    ⚠️ 같은 서비스의 /depart 에는 게이트 칸이 없다. 게이트는 /info 와 /detail 에만 있다 (2026-12-24 공식 명세)
 // 10분마다 부른다. MAX_PAGES 를 올리기 전에 위 한도(하루 144회 × 쪽수)를 다시 셈할 것.
+//
+// 대만은 교통부 TDX(tdx.transportdata.tw) — 무료 회원, 쓰는 목적 제한 없음.
+//  · tdx 한 번 부르면 대만 공항 전부. **출처를 꼭 밝혀야 한다**: 「交通部運輸資料流通服務平臺」 (이용약관 4절에 있다)
+//  · 무료 = 한 달 3점. 1,500번 부르면 1점 + 150MB 받으면 1점, 둘을 더한다. 넘으면 돈이 나가지 않고 그달만 멈춘다
+//  · 그래서 30분마다, 12시간 치만 받는다 (2026-12-29: 하루 약 1,090편 × 316바이트 → 가장 나쁘게 셈해도 2.7점)
 
-export type GateSource = 'icn' | 'kac'
+type KoreaSource = 'icn' | 'kac'
+export type GateSource = KoreaSource | 'tdx'
 
 /** 앱이 '받을 필요가 있나'를 정할 때 쓰는, 자료가 있는 출발 공항 (IATA) */
 export const GATE_AIRPORTS: Record<GateSource, string[]> = {
   icn: ['ICN'],
   kac: ['GMP', 'PUS', 'CJU', 'TAE', 'CJJ', 'KWJ', 'RSU', 'USN', 'MWX', 'YNY', 'KUV', 'HIN', 'WJU', 'KPO'],
+  tdx: ['TPE', 'TSA', 'KHH', 'RMQ', 'TNN', 'KNH', 'MZG', 'TTT'], // 화롄 등 다른 대만 공항은 게이트를 비워 둔다
 }
 export const GATE_SOURCES = Object.keys(GATE_AIRPORTS) as GateSource[]
 
-const MAX_PAGES: Record<GateSource, number> = { icn: 3, kac: 30 } // 하루 432번 · 4,320번
+const MAX_PAGES: Record<KoreaSource, number> = { icn: 3, kac: 30 } // 하루 432번 · 4,320번
 const MIN = 60_000
 const HOUR = 60 * MIN
 const KST = 9 * HOUR
+const TAIPEI = 8 * HOUR
 
 /** 출발 예정이 이만큼 지난 편은 뺀다 */
 const KEEP_AFTER_STD = 3 * HOUR
@@ -88,7 +96,7 @@ const airportText = (v: unknown) => (/^[A-Z]{3}$/.test(text(v).toUpperCase()) ? 
 const cancelled = (it: Item) => /결항|취소|CANCEL/i.test([it.remark, it.rmkKor, it.rmkEng].map(text).join(' '))
 
 /** null = 못 읽는 줄, 'skip' = 일부러 뺀 줄 (다른 항공사 이름으로 파는 공동운항 편명 — 로스터엔 운항 편명만 있다) */
-export function readItem(source: GateSource, it: Item, now: number): GateRow | 'skip' | null {
+export function readItem(source: KoreaSource, it: Item, now: number): GateRow | 'skip' | null {
   if (source === 'icn' && /^slave$/i.test(text(it.codeshare))) return 'skip'
   if (source === 'kac' && text(it.io) && !/^O/i.test(text(it.io))) return 'skip'
   const airport = source === 'icn' ? 'ICN' : airportText(it.airport)
@@ -127,10 +135,11 @@ export function readPage(body: string): { items: Item[]; total: number } | { err
   }
 }
 
-type Get = (url: string) => Promise<{ status: number; body: string }>
+type Get = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) =>
+  Promise<{ status: number; body: string }>
 
 /** 이번에 물어볼 조건들. 인천은 두 시간 전 ~ 18시간 뒤(자정을 넘으면 두 번), 나머지는 오늘 하루 */
-export function queries(source: GateSource, now: number): Record<string, string>[] {
+export function queries(source: KoreaSource, now: number): Record<string, string>[] {
   if (source === 'kac') return [{ schIOType: 'O', numOfRows: '100' }] // 100보다 크게 청하면 오류가 난다
   const from = now - 2 * HOUR
   const to = now + 18 * HOUR
@@ -142,12 +151,12 @@ export function queries(source: GateSource, now: number): Record<string, string>
     : [q(kstDay(from), kstHM(from), '2400'), q(kstDay(to), '0000', kstHM(to))]
 }
 
-const ADDRESS: Record<GateSource, string> = {
+const ADDRESS: Record<KoreaSource, string> = {
   icn: 'https://apis.data.go.kr/B551177/StatusOfPassengerFlightsDeOdp/getPassengerDeparturesDeOdp',
   kac: 'https://apis.data.go.kr/B551178/flight-status/info',
 }
 
-export async function readGates(source: GateSource, key: string, get: Get, now: number): Promise<GateRead> {
+export async function readGates(source: KoreaSource, key: string, get: Get, now: number): Promise<GateRead> {
   const out: GateRead = { rows: [], error: null, calls: 0, total: 0, dropped: 0, fields: [] }
   for (const q of queries(source, now)) {
     let got = 0
@@ -185,8 +194,87 @@ export async function readGates(source: GateSource, key: string, get: Get, now: 
   return out
 }
 
+// ── 대만 (TDX) ──
+
+const TDX = 'https://tdx.transportdata.tw'
+const TDX_EVERY = 25 * MIN // 10분마다 도는 수집기가 세 번에 한 번(30분마다) 받게
+
+/** 지금 받을 차례인가. 실패하면 last_ok_at 이 그대로라 다음 10분에 다시 받아 본다 */
+export const isDue = (source: GateSource, lastOkAt: string | null, now: number) =>
+  source !== 'tdx' || !lastOkAt || now - Date.parse(lastOkAt) >= TDX_EVERY
+
+/** '2026-12-29T21:20' (대만 시각) → ms */
+export function taipeiTime(v: unknown): number | null {
+  const m = text(v).match(/^(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):([0-5]\d)/)
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - TAIPEI : null
+}
+const taipeiText = (t: number) => `${new Date(t + TAIPEI).toISOString().slice(0, 16)}:00+08:00`
+
+export function readTaiwanItem(it: Item): GateRow | 'skip' | null {
+  const airport = airportText(it.DepartureAirportID)
+  const flight = flightText(text(it.AirlineID) + text(it.FlightNumber))
+  const std = taipeiTime(it.ScheduleDepartureTime)
+  if (!airport || !flight || std === null) return null
+  if (!GATE_AIRPORTS.tdx.includes(airport)) return 'skip'
+  return {
+    airport,
+    flight,
+    dest: airportText(it.ArrivalAirportID),
+    std,
+    gate: /取消|CANCEL/i.test(text(it.DepartureRemark)) ? '' : gateText(it.Gate), // 아직 없으면 빈칸 세 개로 온다
+  }
+}
+
+export async function readTaiwan(id: string, secret: string, get: Get, now: number): Promise<GateRead> {
+  const out: GateRead = { rows: [], error: null, calls: 0, total: 0, dropped: 0, fields: [] }
+  const ask = async (what: string, ...a: Parameters<Get>): Promise<any> => {
+    try {
+      const r = await get(...a)
+      let j: any = null
+      try { j = JSON.parse(r.body) } catch {}
+      if (r.status === 200 && j) return j
+      // 열쇠가 섞인 요청은 남기지 않고, 상대가 준 까닭만 짧게
+      out.error = `${what} HTTP ${r.status} ${text(j?.error ?? j?.message ?? r.body).slice(0, 80)}`.trim()
+    } catch (e) {
+      out.error = `${what} ${e instanceof Error ? e.name : 'network'}`
+    }
+    return null
+  }
+
+  const pass = await ask('token', `${TDX}/auth/realms/TDXConnect/protocol/openid-connect/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString(),
+  })
+  if (!pass) return out
+  if (!text(pass.access_token)) { out.error = 'token missing'; return out }
+
+  out.calls++
+  const params = new URLSearchParams({
+    $select: 'AirlineID,FlightNumber,DepartureAirportID,ArrivalAirportID,ScheduleDepartureTime,DepartureRemark,Gate',
+    $filter: `ScheduleDepartureTime ge ${taipeiText(now - 2 * HOUR)} and ScheduleDepartureTime le ${taipeiText(now + 10 * HOUR)}`,
+    $format: 'JSON',
+  })
+  const list = await ask('list', `${TDX}/api/basic/v2/Air/FIDS/Airport/Departure?${params}`, {
+    headers: { authorization: `Bearer ${pass.access_token}` },
+  })
+  if (!list) return out
+  if (!Array.isArray(list)) { out.error = 'list is not a list'; return out }
+
+  out.total = list.length
+  if (list[0]) out.fields = Object.keys(list[0])
+  for (const it of list) {
+    const row = it && typeof it === 'object' ? readTaiwanItem(it) : null
+    if (row === null) out.dropped++
+    else if (row !== 'skip') out.rows.push(row)
+  }
+  if (!out.rows.length) out.error = 'no readable rows' // 칸 이름이 바뀌었거나 빈 목록 (12시간 안에 대만을 떠나는 편이 없을 수는 없다)
+  return out
+}
+
 // ── 앞 목록과 합치기 ──
 
+// 대만 편도 한국 날짜로 묶는다 — 같은 편인지 가르는 이름표일 뿐이라 어느 나라 자정이든 상관없다
 const keyOf = (r: { airport: string; flight: string }, stdMs: number) => `${r.airport}|${r.flight}|${kstDay(stdMs)}`
 
 /**

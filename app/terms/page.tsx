@@ -7,7 +7,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
 const CONTACT = 'support_air@bjjlog10.com'
-const UPDATED = '2026-12-26'
+const UPDATED = '2026-12-29'
 
 export default function TermsPage() {
   const lang = resolveLang(cookies().get(LANG_COOKIE)?.value, headers().get('accept-language'))
@@ -64,7 +64,9 @@ function TermsEn() {
           government channels. Cached data may be out of date; the app shows when it was last received. ATIS text is
           shown for reference only and is not for operational use. It may be delayed, incomplete or unavailable.
           Departure gates come from the airports&apos; public flight lists and can change at any time. Always check
-          the airport screens.
+          the airport screens. Gate data sources: Incheon International Airport Corporation and Korea Airports
+          Corporation (data.go.kr) for Korea, and the Transport Data eXchange (TDX) of Taiwan&apos;s Ministry of
+          Transportation and Communications for Taiwan (資料來源：交通部運輸資料流通服務平臺).
         </p>
       </section>
       <section>

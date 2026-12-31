@@ -6,7 +6,7 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 
 export const metadata = { title: 'Terms of Service · AirLog10' }
 
-const CONTACT = 'support_air@bjjlog10.com'
+const CONTACT = 'support@bjjlog10.com'
 const UPDATED = '2026-12-29'
 
 export default function TermsPage() {

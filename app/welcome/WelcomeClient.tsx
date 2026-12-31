@@ -15,7 +15,7 @@ import {
 // (비어 있으면 "출시 예정"으로 그려진다)
 const APP_STORE_URL = ''
 
-const CONTACT = 'support_air@bjjlog10.com'
+const CONTACT = 'support@bjjlog10.com'
 
 // 스크린샷은 public/shots/*.png (600×1303, iPhone 17 Pro Max 촬영본을 줄인 것)
 const SHOTS = ['1-home', '2-log', '3-logbook', '4-ledger', '5-weather', '6-map', '7-stats']

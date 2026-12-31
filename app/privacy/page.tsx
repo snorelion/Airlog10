@@ -10,8 +10,8 @@ import { LANG_COOKIE, resolveLang } from '@/lib/i18n/core'
 export const metadata = { title: 'Privacy Policy · AirLog10' }
 
 // 문의처 — 애플은 개인정보처리방침에 실제 연락 수단을 요구한다.
-// (Namecheap 포워딩: support_air → snorelion@gmail.com)
-const CONTACT = 'support_air@bjjlog10.com'
+// (Namecheap 포워딩: support → snorelion@gmail.com)
+const CONTACT = 'support@bjjlog10.com'
 const UPDATED = '2026-12-26'
 
 export default function PrivacyPage() {
